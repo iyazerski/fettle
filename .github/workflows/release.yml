@@ -1,51 +1,76 @@
 name: Release
 
-# Version X.Y comes from Cargo.toml; the patch counts earlier X.Y release tags.
+# Trigger manually from Actions (or `gh workflow run release.yml`).
+# Default is a dry run that uploads build artifacts; set publish=true on main to ship.
 # Keep Fettle.zip stable: install.sh and the in-app updater download it by name.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "swift/**"
-      - "build.rs"
-      - "assets/**"
-      - "scripts/bundle.sh"
-      - "scripts/dmg.py"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/release.yml"
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (main only)
+        type: boolean
+        default: false
+      bump:
+        description: Version bump (ignored if this commit already has a release)
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
 
 permissions:
   contents: read
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: ${{ (github.ref == 'refs/heads/main' && inputs.publish) && 'release' || format('release-check-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' || !inputs.publish }}
+
+env:
+  PUBLISH: ${{ github.ref == 'refs/heads/main' && inputs.publish }}
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Pick version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUMP: ${{ inputs.bump }}
+        # Bump from the latest semver release (drafts included). A re-run of this
+        # commit reuses its existing version.
+        run: |
+          releases=$(gh api "repos/$GH_REPO/releases?per_page=100")
+          version=$(jq -r --arg sha "$GITHUB_SHA" '[.[] | select(.target_commitish == $sha)][0].tag_name // "" | ltrimstr("v")' <<< "$releases")
+          if [ -z "$version" ]; then
+            latest=$(jq -r '[.[].tag_name | capture("^v(?<maj>[0-9]+)\\.(?<min>[0-9]+)\\.(?<pat>[0-9]+)$") | [(.maj|tonumber), (.min|tonumber), (.pat|tonumber)]] | max // [0,0,0] | join(".")' <<< "$releases")
+            IFS=. read -r maj min pat <<< "$latest"
+            case "$BUMP" in
+              major) version="$((maj + 1)).0.0" ;;
+              minor) version="${maj}.$((min + 1)).0" ;;
+              patch) version="${maj}.${min}.$((pat + 1))" ;;
+              *) echo "Unknown bump: $BUMP" >&2; exit 1 ;;
+            esac
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version"
+
   macos:
+    needs: version
     # Foundation Models needs the macOS 26 SDK, which Xcode 26 provides on macos-15.
     runs-on: macos-15
     timeout-minutes: 20
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     env:
+      VERSION: ${{ needs.version.outputs.version }}
       ASSET: Fettle.zip
       TARGET: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - name: Pick version
-        id: version
-        run: |
-          minor=$(sed -nE 's/^version = "([0-9]+\.[0-9]+)\..*"/\1/p' Cargo.toml)
-          patch=$(git tag --list "v$minor.*" | wc -l | tr -d ' ')
-          version="$minor.$patch"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Select Xcode 26
         run: |
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
@@ -69,6 +94,14 @@ jobs:
           CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
           CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
         run: |
+          if [ -z "$CERT_P12" ]; then
+            if [ "$PUBLISH" = true ]; then
+              echo "::error::MACOS_CERT_P12 is required to publish a release"
+              exit 1
+            fi
+            echo "No signing certificate configured; dry run will sign ad hoc."
+            exit 0
+          fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password="$(openssl rand -hex 16)"
           echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
@@ -79,9 +112,8 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/cert.p12"
+          echo "FETTLE_SIGN_IDENTITY=Fettle Code Signing" >> "$GITHUB_ENV"
       - name: Package app
-        env:
-          FETTLE_SIGN_IDENTITY: Fettle Code Signing
         run: |
           mkdir dist
           scripts/bundle.sh "target/$TARGET/release/fettle" "$VERSION" dist
@@ -97,50 +129,66 @@ jobs:
           name: macos
           path: dist/*
           compression-level: 0
-          retention-days: 1
+          retention-days: ${{ env.PUBLISH == 'true' && 1 || 7 }}
           if-no-files-found: error
 
   publish:
-    needs: macos
+    needs: [version, macos]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && inputs.publish
+      && needs.macos.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     env:
-      VERSION: ${{ needs.macos.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: macos
           path: dist
+      - name: Prepare attestation subjects
+        run: cat dist/Fettle.dmg.sha256 dist/Fettle.zip.sha256 > "$RUNNER_TEMP/subjects.txt"
+      # Lets anyone check with gh attestation verify that a download was built here.
+      - uses: actions/attest@v4
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects.txt
       - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          previous=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
-          changes=$(git log --no-merges --format='- %s (%h)' ${previous:+"$previous..HEAD"})
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/* --clobber
+            gh release edit "v$VERSION" --draft=false --latest
+            exit 0
+          fi
+          prev_tag=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -r --arg cur "v$VERSION" '[.[] | select(.draft == false and .tag_name != $cur)][0].tag_name // ""')
+          changes=""
+          if [ -n "$prev_tag" ]; then
+            changes=$(gh api "repos/$GH_REPO/compare/${prev_tag}...${GITHUB_SHA}" | jq -r '.commits | reverse | map("- " + (.commit.message | split("\n")[0]) + " (" + .sha[0:7] + ")") | join("\n")' || true)
+          fi
           {
-            if [ -n "$changes" ]; then
-              printf "## What's new\n\n%s\n\n" "$changes"
-              if [ -n "$previous" ]; then
-                printf "**Full changelog:** https://github.com/%s/compare/%s...v%s\n\n" "$GH_REPO" "$previous" "$VERSION"
-              fi
-            else
-              printf "Build from %s.\n\n" "${GITHUB_SHA::7}"
-            fi
             cat <<EOF
           ## Downloads
 
-          - **Mac (macOS 13+, Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg), or install in Terminal (skips the first-time warning): \`curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/install.sh | sh\`
-          - **Homebrew:** \`brew install --cask iyazerski/tap/fettle\`
+          - **Mac (macOS 13+, Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg), or install in Terminal (skips the first-time warning): `curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/install.sh | sh`
+          - **Homebrew:** `brew install --cask iyazerski/tap/fettle`
           - **Update:** click **Check for updates** in Fettle's settings.
 
-          > Fettle isn't notarized by Apple yet. If you use the direct \`.dmg\` or Homebrew, open Fettle once, then go to **System Settings → Privacy & Security → Open Anyway**.
+          > Fettle isn't notarized by Apple yet. If you use the direct `.dmg` or Homebrew, open Fettle once, then go to **System Settings → Privacy & Security → Open Anyway**.
+          >
+          > Check a download: `gh attestation verify Fettle.dmg --repo $GH_REPO` ([more ways](https://github.com/$GH_REPO/blob/main/SECURITY.md#check-a-download)).
+
           EOF
+            if [ -n "$changes" ]; then
+              printf "## What's new\n\n%s\n\n**Full changelog:** https://github.com/%s/compare/%s...v%s\n"                 "$changes" "$GH_REPO" "$prev_tag" "$VERSION"
+            else
+              printf "Build from %s.\n" "${GITHUB_SHA::7}"
+            fi
           } | gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
             --title "Fettle v$VERSION" \
@@ -158,6 +206,8 @@ jobs:
           cd "$RUNNER_TEMP/tap"
           sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/fettle.rb
           git diff --stat
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -am "Update Fettle to $VERSION"
-          git push
+          if ! git diff --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -am "Update Fettle to $VERSION"
+            git push
+          fi
