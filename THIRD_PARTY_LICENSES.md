@@ -1385,8 +1385,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ## Apache License 2.0
 
 Used by:
-- zerocopy-derive 0.8.64
-- zerocopy 0.8.64
+- zerocopy-derive 0.8.66
+- zerocopy 0.8.66
 
 ```text
                                  Apache License
@@ -1810,7 +1810,7 @@ Used by:
 Used by:
 - codespan-reporting 0.13.1
 - rustls-platform-verifier 0.7.1
-- zune-core 0.5.3
+- zune-core 0.5.4
 - zune-jpeg 0.5.15
 
 ```text
@@ -2021,7 +2021,7 @@ Used by:
 ## Apache License 2.0
 
 Used by:
-- ipnet 2.12.2
+- ipnet 2.12.3
 
 ```text
                                  Apache License
@@ -2231,8 +2231,8 @@ Used by:
 ## Apache License 2.0
 
 Used by:
-- clap 4.6.9
-- clap_builder 4.6.7
+- clap 4.6.10
+- clap_builder 4.6.10
 - clap_derive 4.6.9
 - clap_lex 1.1.2
 
@@ -2450,7 +2450,7 @@ Used by:
 - anstyle-query 1.1.5
 - anstyle 1.0.14
 - colorchoice 1.0.5
-- crc32fast 1.5.5
+- crc32fast 1.5.6
 - foreign-types-macros 0.2.4
 - foreign-types-shared 0.3.1
 - foreign-types 0.5.0
@@ -4142,7 +4142,7 @@ limitations under the License.
 ## Apache License 2.0
 
 Used by:
-- arrayvec 0.7.8
+- arrayvec 0.7.9
 - atomic-waker 1.1.2
 - base64 0.23.1
 - bitflags 1.3.2
@@ -5618,8 +5618,8 @@ Used by:
 - accesskit_consumer 0.39.2
 - anyhow 1.0.105
 - arboard 3.7.0
-- blake3 1.8.7
-- constant_time_eq 0.4.2
+- blake3 1.8.9
+- constant_time_eq 0.6.2
 - document-features 0.2.12
 - eventsource-stream 0.2.3
 - fdeflate 0.3.7
@@ -5629,7 +5629,7 @@ Used by:
 - itoa 1.0.19
 - libc 0.2.191
 - linebender_resource_handle 0.1.1
-- litrs 1.0.1
+- litrs 1.1.0
 - miniz_oxide 0.8.9
 - miniz_oxide 0.9.1
 - naga-types 30.0.2
@@ -6719,7 +6719,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ## MIT License
 
 Used by:
-- hyper 1.12.0
+- hyper 1.13.0
 
 ```text
 Copyright (c) 2014-2026 Sean McArthur
@@ -6747,7 +6747,7 @@ THE SOFTWARE.
 ## MIT License
 
 Used by:
-- plist 1.10.4
+- plist 1.10.5
 
 ```text
 Copyright (c) 2015 Edward Barnard
