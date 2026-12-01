@@ -84,8 +84,8 @@ enum Stage {
 
 #[derive(Default)]
 struct Placement {
-    /// The window's top-left in physical pixels, once Fettle has placed it.
-    position: Option<(i32, i32)>,
+    /// The window's top-left in logical points, once Fettle has placed it.
+    position: Option<(f64, f64)>,
     /// Underlined word, in points from the primary screen's top-left; cleared on drag.
     over: Option<CGRect>,
     /// The window's width and height in points, as last laid out.
@@ -182,6 +182,7 @@ impl State {
             Label::Cut => Some(t.cut.to_owned()),
             Label::Copy => Some(t.copy.to_owned()),
             Label::Paste => Some(t.paste.to_owned()),
+            Label::Clear => Some(t.clear.to_owned()),
             _ => None,
         });
         if let Some(menu_bar) = &self.menu_bar {
@@ -337,7 +338,7 @@ impl State {
             && let Some(position) = place()
         {
             self.placement.position = Some(position);
-            self.app.set_position(position);
+            self.app.set_logical_position(position);
         }
         // Over an underline, the field keeps its keys so the user can fix the text by hand.
         if self.placement.over.is_some() {
@@ -360,7 +361,7 @@ impl State {
             && self.placement.position != Some(position)
         {
             self.placement.position = Some(position);
-            self.app.set_position(position);
+            self.app.set_logical_position(position);
         }
     }
 

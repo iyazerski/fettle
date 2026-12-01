@@ -237,16 +237,13 @@ pub fn header(s: &State, k: &Kit, lead: Lead, title: &str, tools: Vec<El>) -> El
         .center_y()
         .gap(6.0)
         .window_drag()
-        .on_any_press(|s: &mut State, button, point, tx| {
-            if button == PointerButton::Primary && s.is_over_word() {
-                tx.read_layout("header", move |s: &mut State, rect, _| {
-                    if let Some([_, _, w, h]) = rect
-                        && (0.0..=w).contains(&point.x)
-                        && (0.0..=h).contains(&point.y)
-                    {
-                        s.dragged();
-                    }
-                });
+        .on_any_press(|s: &mut State, button, point, _| {
+            if button == PointerButton::Primary
+                && s.is_over_word()
+                && (0.0..=point.w).contains(&point.x)
+                && (0.0..=point.h).contains(&point.y)
+            {
+                s.dragged();
             }
         })
         .child(lead)
@@ -272,11 +269,8 @@ fn main_tools(s: &State, k: &Kit) -> Vec<El> {
         .on_press(|s: &mut State| s.open_settings())
         .build(k);
     let pin = IconButton::new(&icons::PIN)
-        .variant(if s.pinned {
-            IconButtonVariant::Ghost
-        } else {
-            IconButtonVariant::GhostMuted
-        })
+        .variant(IconButtonVariant::GhostMuted)
+        .pressed(s.pinned)
         .label(if s.pinned { t.unpin } else { t.pin })
         .on_press(|s: &mut State| s.toggle_pin())
         .build(k);
@@ -465,6 +459,7 @@ fn language(s: &State, k: &Kit, name: &'static str) -> El {
     row()
         .key(format!("language-{name}"))
         .role("option")
+        .checked(current)
         .label_static(t.language(name))
         .w_full()
         .h(30.0)

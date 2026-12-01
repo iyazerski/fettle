@@ -55,24 +55,23 @@ fn screen_at(screens: &NSArray<NSScreen>, x: f64, y: f64) -> Option<Retained<NSS
         .or_else(|| screens.iter().next())
 }
 
-/// Inputs are screen points; return physical pixels from the primary screen's top-left for winit.
-pub fn top_center_under_pointer(width: f32, margin: f32) -> Option<(i32, i32)> {
+/// Inputs and return value are logical points down from the primary screen's top-left.
+pub fn top_center_under_pointer(width: f32, margin: f32) -> Option<(f64, f64)> {
     let mtm = MainThreadMarker::new()?;
     let screens = NSScreen::screens(mtm);
     let primary = screens.iter().next()?.frame().size.height;
     let pointer = NSEvent::mouseLocation();
     let screen = screen_at(&screens, pointer.x, pointer.y)?;
     let area = screen.visibleFrame();
-    let scale = screen.backingScaleFactor();
-    // AppKit counts up from the primary screen's bottom; winit down from its top.
+    // AppKit counts up from the primary screen's bottom; Rune counts down from its top.
     let x = area.origin.x + (area.size.width - f64::from(width)) / 2.0;
     let y = primary - (area.origin.y + area.size.height) + f64::from(margin);
-    Some(((x * scale).round() as i32, (y * scale).round() as i32))
+    Some((x.round(), y.round()))
 }
 
-/// Place above `word`, or below if needed. Inputs use Accessibility screen points;
-/// the result uses winit's physical pixels from the primary screen's top-left.
-pub fn over_word(word: CGRect, width: f32, height: f32, gap: f64) -> Option<(i32, i32)> {
+/// Place above `word`, or below if needed. Inputs and return value are logical points
+/// down from the primary screen's top-left.
+pub fn over_word(word: CGRect, width: f32, height: f32, gap: f64) -> Option<(f64, f64)> {
     let mtm = MainThreadMarker::new()?;
     let screens = NSScreen::screens(mtm);
     let primary = screens.iter().next()?.frame().size.height;
@@ -80,11 +79,10 @@ pub fn over_word(word: CGRect, width: f32, height: f32, gap: f64) -> Option<(i32
     let middle = word.origin.x + word.size.width / 2.0;
     let screen = screen_at(&screens, middle, primary - word.origin.y)?;
     let area = screen.visibleFrame();
-    let scale = screen.backingScaleFactor();
     let x = (middle - width / 2.0)
         .min(area.origin.x + area.size.width - width)
         .max(area.origin.x);
-    // From here on, points down from the primary screen's top, as winit counts.
+    // From here on, points down from the primary screen's top, as Rune counts.
     let (area_top, area_bottom) = (
         primary - (area.origin.y + area.size.height),
         primary - area.origin.y,
@@ -95,7 +93,7 @@ pub fn over_word(word: CGRect, width: f32, height: f32, gap: f64) -> Option<(i32
     } else {
         (word.origin.y + word.size.height + gap).min(area_bottom - height)
     };
-    Some(((x * scale).round() as i32, (y * scale).round() as i32))
+    Some((x.round(), y.round()))
 }
 
 pub fn bundle_of(exe: &Path) -> Option<&Path> {
