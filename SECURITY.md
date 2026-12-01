@@ -16,7 +16,7 @@ Only the latest release gets fixes. Fettle updates itself from **Check for updat
 
 - Every release is built by [GitHub Actions](.github/workflows/release.yml) from the public source. The workflow attests each download, so anyone can check which commit and workflow run built it.
 - Every release is signed with the same certificate. Fettle's updater and `install.sh` refuse a download that isn't signed with it.
-- Every release includes `.sha256` checksums for `Fettle.dmg` and `Fettle.zip`.
+- GitHub lists a SHA-256 digest for every release asset (shown on the release page and in the Releases API).
 - Fettle isn't notarized by Apple yet.
 
 ## Check a download
@@ -29,10 +29,10 @@ gh attestation verify Fettle.dmg --repo iyazerski/fettle
 
 This works for `Fettle.dmg` and `Fettle.zip` on attested releases and prints the commit and workflow run that built the file.
 
-Without the GitHub CLI, compare the file's SHA-256 with the release's `.sha256` file:
+Without the GitHub CLI, compare the file's SHA-256 against the digest shown next to the asset on the GitHub release page:
 
 ```sh
-shasum -a 256 -c Fettle.dmg.sha256
+shasum -a 256 Fettle.dmg
 ```
 
 You can also check that an installed `Fettle.app` is signed with Fettle's release certificate:

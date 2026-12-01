@@ -123,7 +123,6 @@ jobs:
           rm -rf dist/Fettle.app
           cd dist
           shasum -a 256 "$ASSET" > "$ASSET.sha256"
-          shasum -a 256 Fettle.dmg > Fettle.dmg.sha256
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -154,7 +153,11 @@ jobs:
           name: macos
           path: dist
       - name: Prepare attestation subjects
-        run: cat dist/Fettle.dmg.sha256 dist/Fettle.zip.sha256 > "$RUNNER_TEMP/subjects.txt"
+        run: |
+          (
+            cd dist
+            sha256sum Fettle.dmg Fettle.zip
+          ) > "$RUNNER_TEMP/subjects.txt"
       # Lets anyone check with gh attestation verify that a download was built here.
       - uses: actions/attest@v4
         with:
@@ -172,23 +175,20 @@ jobs:
             changes=$(gh api "repos/$GH_REPO/compare/${prev_tag}...${GITHUB_SHA}" | jq -r '.commits | reverse | map("- " + (.commit.message | split("\n")[0]) + " (" + .sha[0:7] + ")") | join("\n")' || true)
           fi
           {
-            cat <<EOF
-          ## Downloads
-
-          - **Mac (macOS 13+, Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg), or install in Terminal (skips the first-time warning): `curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/install.sh | sh`
-          - **Homebrew:** `brew install --cask iyazerski/tap/fettle`
-          - **Update:** click **Check for updates** in Fettle's settings.
-
-          > Fettle isn't notarized by Apple yet. If you use the direct `.dmg` or Homebrew, open Fettle once, then go to **System Settings → Privacy & Security → Open Anyway**.
-          >
-          > Check a download: `gh attestation verify Fettle.dmg --repo $GH_REPO` ([more ways](https://github.com/$GH_REPO/blob/main/SECURITY.md#check-a-download)).
-
-          EOF
             if [ -n "$changes" ]; then
-              printf "## What's new\n\n%s\n\n**Full changelog:** https://github.com/%s/compare/%s...v%s\n"                 "$changes" "$GH_REPO" "$prev_tag" "$VERSION"
+              printf "## What's new\n\n%s\n\n**Full changelog:** https://github.com/%s/compare/%s...v%s\n\n" \
+                "$changes" "$GH_REPO" "$prev_tag" "$VERSION"
             else
-              printf "Build from %s.\n" "${GITHUB_SHA::7}"
+              printf 'Build from %s.\n\n' "${GITHUB_SHA::7}"
             fi
+            cat <<EOF
+          ## Install
+
+          - **Mac (Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
+          - **Terminal:** \`curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/install.sh | sh\`
+
+          See [install & unsigned-app notes](https://github.com/$GH_REPO#get-started) and [download verification](https://github.com/$GH_REPO/blob/main/SECURITY.md#check-a-download).
+          EOF
           } | gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
             --title "Fettle v$VERSION" \
