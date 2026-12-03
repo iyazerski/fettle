@@ -1,16 +1,13 @@
 <div align="center">
 
-<img src="docs/icon.png" width="112" alt="Fettle app icon">
+<img src="docs/icon.png" width="96" alt="Fettle app icon">
 
 # Fettle
 
-**Fix grammar, rewrite, and translate in any Mac app with one shortcut.**
+Fix grammar, rewrite, translate, and dictate in any Mac app.
 
-Select text, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, underline mistakes as you type, or dictate by voice.<br>
-A free, open-source Grammarly alternative for macOS that runs locally with Apple Intelligence or Ollama.
-
-[![Download Fettle.dmg](https://img.shields.io/github/v/release/iyazerski/fettle?label=download&color=3b6cf6)](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg)
-[![macOS](https://img.shields.io/badge/macOS-13%2B%20·%20Apple%20silicon-black?logo=apple)](#get-started)
+[![Latest release](https://img.shields.io/github/v/release/iyazerski/fettle?color=7c3aed)](https://github.com/iyazerski/fettle/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-13%2B%20·%20Apple%20silicon-black?logo=apple)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iyazerski)
 
@@ -21,36 +18,29 @@ A free, open-source Grammarly alternative for macOS that runs locally with Apple
 
 </div>
 
-## Why Fettle
-
-A 10 MB native Mac app (~12 MB idle memory) with no account, no subscription, and no browser extension.
+A 10 MB native Mac app (~12 MB idle memory) that works in any app — no account, no subscription, and no browser extension.
 
 - **Underlines as you type.** Marks mistakes in Mail, Slack, Notes, Chrome, and most Mac apps. Click an underline to fix it, or click any change to keep your original wording.
-- **Fix & rewrite in place.** Catches grammar, spelling, and awkward phrasing while keeping your voice, links, and formatting. Rewrite to be **Formal**, **Friendly**, **Shorter**, or **Clearer** in one click.
-- **Natural translation in 40 languages.** Right where you write, preserving names, tone, and formatting.
-- **Clean voice dictation.** Click the mic and speak. Fettle drops ums, repeats, and false starts and adds punctuation.
-- **Works in any app.** Select text, press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, and put the result back with <kbd>⌘</kbd><kbd>↩</kbd>.
-- **Private and local.** Runs on Apple's on-device model (macOS 26), Ollama, or LM Studio, or with your ChatGPT plan, OpenAI, or OpenRouter. Open source (MIT), with no telemetry and no server of its own.
+- **Fix & rewrite in place.** Select text and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, then put the result back with <kbd>⌘</kbd><kbd>↩</kbd>. Keeps your voice, links, and formatting, and rewrites to **Formal**, **Friendly**, **Shorter**, or **Clearer** in one click.
+- **Translate in 40 languages.** Natural translations right where you write, preserving names, tone, and formatting.
+- **Clean voice dictation.** Click the mic and speak using Apple's speech recognition (on-device when supported). Fettle drops ums, repeats, and false starts and adds punctuation.
+- **Private, open source, your choice of AI.** Works with your ChatGPT plan, OpenAI, OpenRouter, or local models via Apple Intelligence (macOS 26), Ollama, or LM Studio. No analytics or server of its own; credentials stay in the macOS Keychain ([privacy](PRIVACY.md)).
 
-## Get started
+<a id="get-started"></a>
+## Install
 
 Works on **macOS 13+** on Apple silicon (M1 and newer). The on-device model needs **macOS 26** with Apple Intelligence turned on.
 
-Download [**Fettle.dmg**](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) from the [website](https://iyazerski.github.io/fettle/), or install from the command line:
+Download from the [website](https://iyazerski.github.io/fettle/) or install directly:
 
-**Terminal** (skips the first-launch warning):
+- **macOS (Apple silicon):** [Fettle.dmg](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) · `brew install --cask iyazerski/tap/fettle`
+- **Terminal** (verifies SHA-256 & signature and skips the first-launch warning):
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/iyazerski/fettle/main/install.sh | sh
-```
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/iyazerski/fettle/main/install.sh | sh
+  ```
 
-**Homebrew:**
-
-```sh
-brew install --cask iyazerski/tap/fettle
-```
-
-Fettle isn't notarized by Apple yet. If you use the `.dmg` or Homebrew, open Fettle once, then go to **System Settings → Privacy & Security → Open Anyway**. Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
+Fettle isn't notarized by Apple yet: if you install from the `.dmg` or Homebrew, open Fettle once and allow it under **System Settings → Privacy & Security → Open Anyway**. Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
 
 Open Fettle to pick your AI model and allow Accessibility when asked. Then select text in any app and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>.
 
@@ -89,21 +79,15 @@ Turn it on in **System Settings → Apple Intelligence & Siri**. Your Mac and Si
 
 </details>
 <details>
-<summary><b>Does it cost anything?</b></summary>
+<summary><b>Is my text private, and why does it need Accessibility?</b></summary>
 
-Fettle and the on-device model are free. Other models are billed by your ChatGPT plan or API provider.
+Fettle has no account, no analytics, and no server of its own. With **On this Mac**, text never leaves your Mac; otherwise it goes only to the provider you chose, and credentials stay in the macOS Keychain. Accessibility is used only to copy/paste when you invoke Fettle and to read the active text box if **Underline mistakes** is on; Fettle restores your clipboard afterward. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) for details.
 
 </details>
 <details>
-<summary><b>Is it safe to install an unsigned app and grant Accessibility?</b></summary>
+<summary><b>Does it cost anything?</b></summary>
 
-Every release is built from this repository by GitHub Actions and signed with the same certificate. You can verify any download with the [GitHub CLI](https://cli.github.com):
-
-```sh
-gh attestation verify Fettle.dmg --repo iyazerski/fettle
-```
-
-See [SECURITY.md](SECURITY.md#check-a-download) for SHA-256 checksums and certificate verification. Accessibility is used only to copy/paste when you invoke Fettle and to read the active text box if **Underline mistakes** is on; Fettle restores your clipboard afterward.
+Fettle and the on-device model are free. Other models are billed by your ChatGPT plan or API provider.
 
 </details>
 <details>
@@ -112,10 +96,6 @@ See [SECURITY.md](SECURITY.md#check-a-download) for SHA-256 checksums and certif
 Not yet. Fettle is built for macOS 13+ on Apple silicon.
 
 </details>
-
-## Privacy
-
-Fettle has no account, no analytics, and no server of its own. With **On this Mac**, text never leaves your Mac; otherwise it goes only to the provider you chose. Dictation uses Apple's speech recognition (on-device when supported), credentials stay in the macOS Keychain, and your clipboard is restored after copy/paste. See [PRIVACY.md](PRIVACY.md) for details.
 
 ## Build from source
 
@@ -131,8 +111,6 @@ See [CONTRIBUTING.md](.github/CONTRIBUTING.md) for details and pre-commit hooks 
 
 ## License
 
-[MIT](LICENSE) © Ihar Yazerski. Third-party licenses in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Issues and pull requests welcome ([CONTRIBUTING.md](.github/CONTRIBUTING.md)).
-
-[Privacy policy](PRIVACY.md) · [Security](SECURITY.md)
+[MIT](LICENSE) © Ihar Yazerski · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party licenses](THIRD_PARTY_LICENSES.md) · [Contributing](.github/CONTRIBUTING.md)
 
 Fettle isn't affiliated with or endorsed by OpenAI or Grammarly. ChatGPT and Grammarly are trademarks of their owners. Signing in with ChatGPT uses the same sign-in as OpenAI's Codex, so it may stop working if OpenAI changes it. An API key works either way.
