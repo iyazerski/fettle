@@ -510,14 +510,6 @@
     .install-foot {
       padding-top: 24px;
       border-top: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .install-note {
-      font-size: 13.5px;
-      line-height: 1.55;
-      color: var(--muted);
     }
     .install-links {
       display: flex;
@@ -694,9 +686,7 @@
           <span id="version" class="ver"></span>
         </a>
       </div>
-      <p class="note">
-        macOS 13+ on Apple silicon · Unsigned app. <a href="#first-launch">First-launch steps</a>.
-      </p>
+      <p class="note">macOS 13+ on Apple silicon.</p>
     </div>
 
     <div class="shot">
@@ -783,25 +773,6 @@
         </div>
 
         <div class="install-group">
-          <div class="install-group-label">Terminal</div>
-          <div class="cmd-stack">
-            <div class="cmd-line">
-              <div class="cmd-code">
-                <span class="cmd-prompt" aria-hidden="true">$</span>
-                <code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/iyazerski/fettle/main/install.sh | sh</code>
-              </div>
-              <button class="copy" type="button" data-copy="cmd-install">
-                <svg width="14" height="14" aria-hidden="true"><use href="#icon-copy"/></svg>
-                <span>Copy</span>
-              </button>
-            </div>
-            <p class="install-caption">
-              Verifies SHA-256 and signature, and skips the first-launch warning. <a href="https://raw.githubusercontent.com/iyazerski/fettle/main/install.sh">Read script</a>.
-            </p>
-          </div>
-        </div>
-
-        <div class="install-group">
           <div class="install-group-label">Homebrew</div>
           <div class="cmd-stack">
             <div class="cmd-line">
@@ -818,10 +789,7 @@
           </div>
         </div>
 
-        <div id="first-launch" class="install-foot">
-          <p class="install-note">
-            Not notarized by Apple yet: if you install from the <code>.dmg</code> or Homebrew, open Fettle once and allow it under <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.
-          </p>
+        <div class="install-foot">
           <div class="install-links">
             <a href="https://github.com/iyazerski/fettle/releases/latest">Release notes and checksums</a>
             <a href="https://github.com/iyazerski/fettle/blob/main/SECURITY.md#check-a-download">Verify a download</a>

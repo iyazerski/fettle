@@ -15,9 +15,8 @@ Only the latest release gets fixes. Fettle updates itself from **Check for updat
 ## How releases are protected
 
 - Every release is built by [GitHub Actions](.github/workflows/release.yml) from the public source. The workflow attests each download, so anyone can check which commit and workflow run built it.
-- Every release is signed with the same certificate. Fettle's updater and `install.sh` refuse a download that isn't signed with it.
+- Every release is signed with Apple Developer ID (`78AKVJ55P3`) and notarized by Apple. Fettle's updater refuses downloads that don't match it.
 - GitHub lists a SHA-256 digest for every release asset (shown on the release page and in the Releases API).
-- Fettle isn't notarized by Apple yet.
 
 ## Check a download
 
@@ -35,8 +34,9 @@ Without the GitHub CLI, compare the file's SHA-256 against the digest shown next
 shasum -a 256 Fettle.dmg
 ```
 
-You can also check that an installed `Fettle.app` is signed with Fettle's release certificate:
+You can also check that an installed `Fettle.app` is signed by Fettle's Apple Developer ID and notarized:
 
 ```sh
-codesign --verify --strict -R '=identifier "dev.iyazerski.fettle" and certificate leaf = H"d92f0c1f8b4c244056244514e6e27e95cc431234"' /Applications/Fettle.app
+codesign --verify --strict -R '=identifier "dev.iyazerski.fettle" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "78AKVJ55P3"' /Applications/Fettle.app
+spctl --assess --type execute -vv /Applications/Fettle.app
 ```
