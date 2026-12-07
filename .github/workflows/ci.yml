@@ -54,3 +54,10 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --locked
+      - name: Check bundle
+        run: |
+          cargo build --locked
+          scripts/bundle.sh target/debug/fettle 0.0.0 target
+          plutil -lint target/Fettle.app/Contents/Info.plist
+          plutil -lint assets/entitlements.plist
+          codesign --verify --strict target/Fettle.app

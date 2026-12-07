@@ -2,7 +2,7 @@ name: Release
 
 # Trigger manually from Actions (or `gh workflow run release.yml`).
 # Default is a dry run that uploads build artifacts; set publish=true on main to ship.
-# Keep Fettle.zip stable: install.sh and the in-app updater download it by name.
+# Keep Fettle.zip stable: the in-app updater and Homebrew cask download it by name.
 on:
   workflow_dispatch:
     inputs:
@@ -64,7 +64,7 @@ jobs:
     needs: version
     # Foundation Models needs the macOS 26 SDK, which Xcode 26 provides on macos-15.
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       VERSION: ${{ needs.version.outputs.version }}
       ASSET: Fettle.zip
@@ -87,16 +87,16 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
-      # A self-signed certificate, the same for every release, so macOS keeps
-      # the Accessibility grant when Fettle updates.
+      # Apple Developer ID Application certificate (bundles G2 intermediate CA)
+      # for Gatekeeper-trusted signing, notarization, and stable macOS grants.
       - name: Import signing certificate
         env:
-          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
         run: |
           if [ -z "$CERT_P12" ]; then
             if [ "$PUBLISH" = true ]; then
-              echo "::error::MACOS_CERT_P12 is required to publish a release"
+              echo "::error::APPLE_CERT_P12 is required to publish a release"
               exit 1
             fi
             echo "No signing certificate configured; dry run will sign ad hoc."
@@ -112,14 +112,90 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/cert.p12"
-          echo "FETTLE_SIGN_IDENTITY=Fettle Code Signing" >> "$GITHUB_ENV"
-      - name: Package app
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"([^"]+)"$/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::error::No valid code-signing identity found in APPLE_CERT_P12"
+            exit 1
+          fi
+          echo "FETTLE_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+      - name: Package, notarize, and verify app
+        env:
+          NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           mkdir dist
           scripts/bundle.sh "target/$TARGET/release/fettle" "$VERSION" dist
-          ditto -c -k --keepParent dist/Fettle.app "dist/$ASSET"
+          team=$(sed -nE 's/.*subject\.OU\] = "([A-Z0-9]+)".*/\1/p' src/update.rs)
+          test -n "$team"
+          signer="=identifier \"dev.iyazerski.fettle\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$team\""
+          if [ -n "${FETTLE_SIGN_IDENTITY:-}" ]; then
+            codesign --verify --strict --deep -R "$signer" dist/Fettle.app
+          else
+            codesign --verify --strict dist/Fettle.app
+          fi
+          if [ -n "${FETTLE_SIGN_IDENTITY:-}" ] && [ -n "$NOTARY_KEY_P8" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
+            key_file="$RUNNER_TEMP/notary.p8"
+            trap 'rm -f "$key_file"' EXIT
+            printf '%s' "$NOTARY_KEY_P8" | base64 --decode > "$key_file"
+            chmod 600 "$key_file"
+            notarize() {
+              local target=$1 result id status
+              result=$(xcrun notarytool submit "$target" \
+                --key "$key_file" \
+                --key-id "$NOTARY_KEY_ID" \
+                --issuer "$NOTARY_ISSUER_ID" \
+                --wait \
+                --output-format json)
+              echo "$result"
+              id=$(jq -r '.id // empty' <<< "$result")
+              status=$(jq -r '.status // empty' <<< "$result")
+              if [ "$status" != "Accepted" ]; then
+                if [ -n "$id" ]; then
+                  xcrun notarytool log "$id" \
+                    --key "$key_file" \
+                    --key-id "$NOTARY_KEY_ID" \
+                    --issuer "$NOTARY_ISSUER_ID" || true
+                fi
+                echo "::error::Notarization of $target failed (status: ${status:-unknown})"
+                exit 1
+              fi
+            }
+            # Notarize and staple Fettle.app first so both Fettle.zip and the app inside Fettle.dmg carry the ticket.
+            ditto -c -k --norsrc --noextattr --keepParent dist/Fettle.app "$RUNNER_TEMP/Fettle-submit.zip"
+            notarize "$RUNNER_TEMP/Fettle-submit.zip"
+            rm -f "$RUNNER_TEMP/Fettle-submit.zip"
+            xcrun stapler staple dist/Fettle.app
+            spctl --assess --type execute -vvv dist/Fettle.app
+          elif [ "$PUBLISH" = true ]; then
+            echo "::error::APPLE_NOTARY_KEY_P8, APPLE_NOTARY_KEY_ID, and APPLE_NOTARY_ISSUER_ID are required to publish a release"
+            exit 1
+          fi
           uvx dmgbuild -s scripts/dmg.py -D app=dist/Fettle.app Fettle dist/Fettle.dmg
-          codesign -dr - dist/Fettle.app
+          if [ -n "${FETTLE_SIGN_IDENTITY:-}" ]; then
+            codesign --force --timestamp --sign "$FETTLE_SIGN_IDENTITY" dist/Fettle.dmg
+            codesign --verify --strict dist/Fettle.dmg
+            if [ -n "$NOTARY_KEY_P8" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
+              notarize dist/Fettle.dmg
+              xcrun stapler staple dist/Fettle.dmg
+              xcrun stapler validate dist/Fettle.dmg
+              spctl --assess --type open --context context:primary-signature -vvv dist/Fettle.dmg
+            fi
+          fi
+          # Zip after stapling so the notarization ticket is inside Fettle.zip,
+          # without extended attributes (which `codesign --verify --strict` refuses).
+          ditto -c -k --norsrc --noextattr --keepParent dist/Fettle.app "dist/$ASSET"
+          if [ -n "${FETTLE_SIGN_IDENTITY:-}" ]; then
+            check_dir="$RUNNER_TEMP/zip-check"
+            rm -rf "$check_dir" && mkdir -p "$check_dir"
+            ditto -x -k "dist/$ASSET" "$check_dir"
+            codesign --verify --strict -R "$signer" "$check_dir/Fettle.app"
+            if [ -n "$NOTARY_KEY_P8" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
+              xcrun stapler validate "$check_dir/Fettle.app"
+              spctl --assess --type execute -vvv "$check_dir/Fettle.app"
+            fi
+            rm -rf "$check_dir"
+          fi
           rm -rf dist/Fettle.app
           cd dist
           shasum -a 256 "$ASSET" > "$ASSET.sha256"
@@ -185,9 +261,6 @@ jobs:
           ## Install
 
           - **Mac (Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
-          - **Terminal:** \`curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/install.sh | sh\`
-
-          See [install & unsigned-app notes](https://github.com/$GH_REPO#install) and [download verification](https://github.com/$GH_REPO/blob/main/SECURITY.md#check-a-download).
           EOF
           } | gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \

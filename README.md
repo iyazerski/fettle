@@ -34,13 +34,8 @@ Works on **macOS 13+** on Apple silicon (M1 and newer). The on-device model need
 Download from the [website](https://iyazerski.github.io/fettle/) or install directly:
 
 - **macOS (Apple silicon):** [Fettle.dmg](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) · `brew install --cask iyazerski/tap/fettle`
-- **Terminal** (verifies SHA-256 & signature and skips the first-launch warning):
 
-  ```sh
-  curl -fsSL https://raw.githubusercontent.com/iyazerski/fettle/main/install.sh | sh
-  ```
-
-Fettle isn't notarized by Apple yet: if you install from the `.dmg` or Homebrew, open Fettle once and allow it under **System Settings → Privacy & Security → Open Anyway**. Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
+Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
 
 Open Fettle to pick your AI model and allow Accessibility when asked. Then select text in any app and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>.
 
