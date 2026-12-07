@@ -41,8 +41,8 @@ func main() {
 	state := fettleui.NewState(cfg, cfgPath, native.OnDevice{})
 
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
+	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.WhenReady(func() {
-		state.CreateWindow()
 		state.Started(background)
 	})
 	mygo.App.OnActivate(func(_ bool) {

@@ -1536,3 +1536,21 @@ public func fettle_dictation_cancel() {
     dictationLock.unlock()
     s?.cancel()
 }
+
+// Configure the main MyGo nonactivating panel so macOS routes mouseMoved events
+// to it instead of letting hover pass through to the active app behind it.
+@_cdecl("fettle_configure_panel")
+public func fettle_configure_panel() {
+    let apply = {
+        for win in NSApp.windows {
+            if let panel = win as? NSPanel, !panel.ignoresMouseEvents {
+                panel.acceptsMouseMovedEvents = true
+            }
+        }
+    }
+    if Thread.isMainThread {
+        apply()
+    } else {
+        DispatchQueue.main.async(execute: apply)
+    }
+}

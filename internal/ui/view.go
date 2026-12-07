@@ -36,14 +36,20 @@ func makeFettleTheme(dark bool) *ui.Theme {
 		t.AccentHover = s.Hex("#9b72f8")
 		t.AccentPressed = s.Hex("#7c3aed")
 		t.AccentText = s.Hex("#ffffff")
-		t.Background = s.RGBA(28, 28, 32, 0.82)
+		t.Background = s.Hex("#1e1e23")
+		t.Surface = s.Hex("#27272e")
+		t.SurfaceHover = s.Hex("#32323b")
+		t.SurfacePressed = s.Hex("#3c3c47")
 	} else {
 		t = ui.LightTheme()
 		t.Accent = s.Hex("#7c3aed")
 		t.AccentHover = s.Hex("#6d28d9")
 		t.AccentPressed = s.Hex("#5b21b6")
 		t.AccentText = s.Hex("#ffffff")
-		t.Background = s.RGBA(255, 255, 255, 0.88)
+		t.Background = s.Hex("#ffffff")
+		t.Surface = s.Hex("#f4f4f6")
+		t.SurfaceHover = s.Hex("#e8e8ec")
+		t.SurfacePressed = s.Hex("#dcdce2")
 	}
 	return t
 }
@@ -62,6 +68,10 @@ func (st *State) View() {
 		}
 		if st.LangPickerOpen.Peek() {
 			st.LangPickerOpen.Set(false)
+			return
+		}
+		if st.StylePickerOpen.Peek() {
+			st.StylePickerOpen.Set(false)
 			return
 		}
 		if st.Page == PageSettings {
@@ -126,15 +136,25 @@ func (st *State) View() {
 	})
 
 	ui.Watch(root.Size().Get, func(sz, _ ui.Size) {
-		if sz.Height <= 0 {
-			return
-		}
-		extra := 0
-		if st.LangPickerOpen.Peek() {
-			extra = languagesMaxH + 40
-		}
-		st.resizeToContent(int(math.Ceil(float64(sz.Height))) + extra)
+		st.syncWindowHeight(sz.Height)
 	})
+	ui.Watch(st.LangPickerOpen.Get, func(_, _ bool) {
+		st.syncWindowHeight(root.Size().Peek().Height)
+	})
+	ui.Watch(st.StylePickerOpen.Get, func(_, _ bool) {
+		st.syncWindowHeight(root.Size().Peek().Height)
+	})
+}
+
+func (st *State) syncWindowHeight(contentH float32) {
+	if contentH <= 0 {
+		return
+	}
+	extra := 0
+	if st.LangPickerOpen.Peek() || st.StylePickerOpen.Peek() {
+		extra = languagesMaxH + 40
+	}
+	st.resizeToContent(int(math.Ceil(float64(contentH))) + extra)
 }
 
 func (st *State) headerView(lead func(), title string, tools func()) {
@@ -143,9 +163,7 @@ func (st *State) headerView(lead func(), title string, tools func()) {
 		s.Width(s.Fill),
 		s.Align(s.Center),
 		s.Gap(6),
-	).OnClick(func() {
-		st.OverWord = nil
-	}).Children(func() {
+	).Children(func() {
 		if lead != nil {
 			lead()
 		}
@@ -161,7 +179,6 @@ func (st *State) headerView(lead func(), title string, tools func()) {
 func iconBtn(ic *ui.SVG, tip string, active bool, onClick func()) ui.Element {
 	btn := ui.Button("").
 		Label(tip).
-		Tooltip(tip).
 		Style(
 			s.Width(26),
 			s.Height(26),
@@ -204,10 +221,7 @@ func (st *State) mainView() {
 		},
 	)
 
-	ui.Dynamic(func() {
-		_ = st.DictTick.Get()
-		st.sourceView()
-	})
+	st.sourceView()
 
 	if st.Draft.Notice != "" {
 		noteView(st.Draft.Notice, false)
@@ -227,10 +241,17 @@ func (st *State) sourceView() {
 	t := st.T()
 	switch st.Dict.Kind {
 	case DictationListening:
-		st.recorderView(st.Dict.Levels, time.Since(st.Dict.StartedAt), func() {
+		if st.Dict.Stopping {
+			st.recorderView(func() {
+				ui.Row().Style(s.Width(26), s.Height(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+					ui.Spinner().Style(s.FontSize(12))
+				})
+			})
+			return
+		}
+		st.recorderView(func() {
 			ui.PrimaryButton("").
 				Label(t.StopDictating).
-				Tooltip(t.StopDictating).
 				Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
 				OnClick(func() { st.Dictate() }).
 				Children(func() {
@@ -239,7 +260,7 @@ func (st *State) sourceView() {
 		})
 		return
 	case DictationWriting:
-		st.recorderView(st.Dict.Levels, st.Dict.Took, func() {
+		st.recorderView(func() {
 			ui.Row().Style(s.Width(26), s.Height(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 				ui.Spinner().Style(s.FontSize(12))
 			})
@@ -251,9 +272,13 @@ func (st *State) sourceView() {
 	ui.Row().Style(
 		s.Width(s.Fill),
 		s.Align(s.Start),
-		s.Gap(6),
+		s.Radius(10),
+		s.Background(s.Palette.Surface),
+		border(1, s.Palette.Border),
+		s.Padding(4, 6),
+		s.Gap(4),
 	).Children(func() {
-		ta := ui.TextArea(st.SourceSig).
+		ta := ui.TextAreaBase(st.SourceSig).
 			Placeholder(t.Placeholder).
 			Lines(2, 8).
 			OnChange(func() {
@@ -266,25 +291,32 @@ func (st *State) sourceView() {
 					st.StartAction(prompts.Fix())
 				}
 			})
-		ta.Style(s.Grow(1), s.Radius(10))
+		ta.FocusRing(false).Style(
+			s.Grow(1),
+			s.MinHeight(48),
+			s.Padding(4, 4),
+			s.FontSize(13.5),
+			s.LineHeight(1.45),
+			s.Background(s.Transparent),
+			border(0, s.Transparent),
+		)
 
-		ui.Column().Style(s.Gap(2), s.PaddingTop(2)).Children(func() {
+		ui.Row().Style(s.Gap(2), s.PaddingTop(2), s.NoShrink(true)).Children(func() {
 			micBtn := iconBtn(iconMic, t.Dictate, false, func() { st.Dictate() })
 			if asking {
 				micBtn.Disabled(true)
 			}
-			if st.SourceSig.Get() != "" {
+			ui.Show(func() bool { return st.SourceSig.Get() != "" }, func() {
 				iconBtn(iconClose, t.Clear, false, func() { st.ClearSource() })
-			}
+			})
 		})
 	})
 }
 
-func (st *State) recorderView(levels []float32, took time.Duration, trailing func()) {
-	secs := int(took.Seconds())
+func (st *State) recorderView(trailing func()) {
 	ui.Row().Style(
 		s.Width(s.Fill),
-		s.MinHeight(52),
+		s.MinHeight(56),
 		s.Padding(6, 10),
 		s.Gap(10),
 		s.Align(s.Center),
@@ -292,20 +324,30 @@ func (st *State) recorderView(levels []float32, took time.Duration, trailing fun
 		s.Background(s.Palette.Surface),
 		border(1, s.Palette.Accent),
 	).Children(func() {
-		ui.Row().Style(
-			s.Width(float32(levelsKept*4-2)),
-			s.Height(20),
-			s.Gap(2),
-			s.Align(s.Center),
-			s.Justify(s.End),
-		).Children(func() {
-			for _, lvl := range levels {
-				h := float32(math.Round(2.0 + float64(lvl)*17.0))
-				ui.Box().Style(s.Width(2), s.Height(h), s.Radius(1), s.Background(s.Palette.Accent))
-			}
+		// Isolate live waveform + timer updates inside Dynamic so the trailing
+		// stop button is never torn down mid-click by audio level ticks.
+		ui.Row().Style(s.Grow(1), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Dynamic(func() {
+				_ = st.DictTick.Get()
+				took := st.Dict.Took
+				if st.Dict.Kind == DictationListening && !st.Dict.Stopping {
+					took = time.Since(st.Dict.StartedAt)
+				}
+				secs := int(took.Seconds())
+				ui.Row().Style(
+					s.Grow(1),
+					s.Height(22),
+					s.Align(s.Center),
+					s.Justify(s.SpaceBetween),
+				).Children(func() {
+					for _, lvl := range st.Dict.Levels {
+						h := float32(math.Round(2.0 + float64(lvl)*18.0))
+						ui.Box().Style(s.Width(2), s.Height(h), s.Radius(1), s.Background(s.Palette.Accent))
+					}
+				})
+				ui.Text(fmt.Sprintf("%d:%02d", secs/60, secs%60)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+			})
 		})
-		ui.Spacer()
-		ui.Text(fmt.Sprintf("%d:%02d", secs/60, secs%60)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 		trailing()
 	})
 }
@@ -315,10 +357,10 @@ func (st *State) actionsView() {
 	ui.Row().Style(
 		s.Width(s.Fill),
 		s.Align(s.Center),
+		s.Justify(s.Center),
 		s.Gap(8),
 	).Children(func() {
 		ui.PrimaryButton("").
-			Tooltip("⌘1").
 			Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 			OnClick(func() { st.StartAction(prompts.Fix()) }).
 			Children(func() {
@@ -341,48 +383,54 @@ func (st *State) translateControl() {
 		s.Align(s.Center),
 		s.Padding(0, 2),
 	).Children(func() {
-		ui.Button("").
-			Tooltip("⌘2").
+		ui.ButtonBase().
+			Label(t.Translate).
 			Style(
-				s.Background(s.Transparent),
-				border(0, s.Transparent),
-				s.Radius(12),
-				s.Padding(4, 9),
+				s.Direction(s.Horizontal),
+				s.Padding(5, 10),
 				s.Gap(5),
 				s.Align(s.Center),
-				s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Cursor(s.CursorPointer),
+				s.TextColor(s.Palette.Text.Alpha(0.78)),
+				s.Hover(s.TextColor(s.Palette.Text)),
 			).
 			OnClick(func() { st.StartAction(prompts.Translate()) }).
 			Children(func() {
-				ui.Icon(iconGlobe).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted))
+				ui.Icon(iconGlobe).Style(s.Width(13), s.Height(13))
 				ui.Text(t.Translate).Style(s.FontSize(13))
 			})
 
 		ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Palette.Border))
 
-		anchor = ui.Button("").
-			Tooltip(t.TranslationLanguage).
+		anchor = ui.ButtonBase().
+			Label(t.TranslationLanguage).
 			Style(
-				s.Background(s.Transparent),
-				border(0, s.Transparent),
-				s.Radius(12),
-				s.Padding(4, 8),
+				s.Direction(s.Horizontal),
+				s.Padding(5, 9),
 				s.Gap(4),
 				s.Align(s.Center),
-				s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Cursor(s.CursorPointer),
+				s.TextColor(s.Palette.TextMuted),
+				s.Hover(s.TextColor(s.Palette.Text)),
 			).
 			OnClick(func() {
 				st.LangPickerOpen.Set(!st.LangPickerOpen.Peek())
 				st.bump()
 			}).
 			Children(func() {
-				ui.Text(t.Language(st.Settings.Language)).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
-				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.TextMuted))
+				ui.Text(t.Language(st.Settings.Language)).Style(s.FontSize(12.5))
+				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11))
 			})
 	})
 
 	ui.Popover(anchor, st.LangPickerOpen, func(panel ui.Element) {
-		panel.Style(s.Padding(4), s.Radius(10), s.Width(240))
+		panel.Style(
+			s.Padding(4),
+			s.Radius(10),
+			s.Width(240),
+			s.Background(s.Palette.Background),
+			border(1, s.Palette.Border),
+		)
 		st.languageListView()
 	})
 }
@@ -435,7 +483,6 @@ func (st *State) languageRow(name string, fav bool, t *i18n.Strings) {
 		}
 		ui.Button("").
 			Label(starTip).
-			Tooltip(starTip).
 			Style(
 				s.Width(22),
 				s.Height(22),
@@ -472,35 +519,35 @@ func (st *State) rewriteControl() {
 		s.Align(s.Center),
 		s.Padding(0, 2),
 	).Children(func() {
-		ui.Button("").
-			Tooltip("⌘3").
+		ui.ButtonBase().
+			Label(t.Rewrite).
 			Style(
-				s.Background(s.Transparent),
-				border(0, s.Transparent),
-				s.Radius(12),
-				s.Padding(4, 9),
+				s.Direction(s.Horizontal),
+				s.Padding(5, 10),
 				s.Gap(5),
 				s.Align(s.Center),
-				s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Cursor(s.CursorPointer),
+				s.TextColor(s.Palette.Text.Alpha(0.78)),
+				s.Hover(s.TextColor(s.Palette.Text)),
 			).
 			OnClick(func() { st.StartAction(prompts.Rewrite(cur)) }).
 			Children(func() {
-				ui.Icon(iconPen).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.TextMuted))
+				ui.Icon(iconPen).Style(s.Width(13), s.Height(13))
 				ui.Text(t.Rewrite).Style(s.FontSize(13))
 			})
 
 		ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Palette.Border))
 
-		ui.Button("").
-			Tooltip(t.RewriteStyle).
+		ui.ButtonBase().
+			Label(t.RewriteStyle).
 			Style(
-				s.Background(s.Transparent),
-				border(0, s.Transparent),
-				s.Radius(12),
-				s.Padding(4, 8),
+				s.Direction(s.Horizontal),
+				s.Padding(5, 9),
 				s.Gap(4),
 				s.Align(s.Center),
-				s.Hover(s.Background(s.Palette.SurfaceHover)),
+				s.Cursor(s.CursorPointer),
+				s.TextColor(s.Palette.TextMuted),
+				s.Hover(s.TextColor(s.Palette.Text)),
 			).
 			PopoverMenuButton(func(m *ui.Menu) {
 				for _, sty := range prompts.AllStyles {
@@ -512,10 +559,17 @@ func (st *State) rewriteControl() {
 						Checked(picked == cur).
 						OnClick(func() { st.SetStyle(picked) })
 				}
+			}, ui.PopoverMenuButtonOptions{
+				Open: st.StylePickerOpen,
+				Panel: s.Of(
+					s.Background(s.Palette.Background),
+					border(1, s.Palette.Border),
+					s.Radius(10),
+				),
 			}).
 			Children(func() {
-				ui.Text(t.Style(cur)).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
-				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11), s.TextColor(s.Palette.TextMuted))
+				ui.Text(t.Style(cur)).Style(s.FontSize(12.5))
+				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11))
 			})
 	})
 }
@@ -579,7 +633,7 @@ func (st *State) answerView(ans *Answer) {
 			if changed {
 				ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
 					ui.Text(t.ShowChanges).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-					ui.Switch(st.ShowChangesSig, t.ShowChanges).OnClick(func() {
+					ui.Switch(st.ShowChangesSig, "").OnClick(func() {
 						st.ToggleShowChanges(st.ShowChangesSig.Peek())
 					})
 				})
@@ -625,7 +679,6 @@ func (st *State) answerView(ans *Answer) {
 					copyIcon = iconCheck
 				}
 				ui.Button("").
-					Tooltip("⇧⌘C").
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 					OnClick(func() { st.CopyResult() }).
 					Children(func() {
@@ -634,7 +687,6 @@ func (st *State) answerView(ans *Answer) {
 					})
 
 				ui.PrimaryButton("").
-					Tooltip(t.ReplaceHelp+" (⌘↩)").
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 					OnClick(func() { st.ReplaceResult() }).
 					Children(func() {

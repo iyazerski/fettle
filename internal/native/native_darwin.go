@@ -120,6 +120,7 @@ var (
 	fnDictationStart     func(reqID uint64, onWords, onLevel, onError uintptr) int32
 	fnDictationStop      func()
 	fnDictationCancel    func()
+	fnConfigurePanel     func()
 
 	cbOnDeviceDelta uintptr
 	cbOnDeviceDone  uintptr
@@ -201,6 +202,7 @@ func Init() error {
 		reg(&fnDictationStart, "fettle_dictation_start")
 		reg(&fnDictationStop, "fettle_dictation_stop")
 		reg(&fnDictationCancel, "fettle_dictation_cancel")
+		reg(&fnConfigurePanel, "fettle_configure_panel")
 
 		registerCallbacks()
 	})
@@ -745,4 +747,11 @@ func registerCallbacks() {
 		}
 		return 0
 	})
+}
+
+func ConfigurePanel() {
+	if Init() != nil {
+		return
+	}
+	fnConfigurePanel()
 }

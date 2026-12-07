@@ -18,7 +18,7 @@ Fix grammar, rewrite, translate, and dictate in any Mac app.
 
 </div>
 
-A 10 MB native Mac app (~12 MB idle memory) that works in any app — no account, no subscription, and no browser extension.
+A 15 MB native Mac app that works in any app — no account, no subscription, and no browser extension.
 
 - **Underlines as you type.** Marks mistakes in Mail, Slack, Notes, Chrome, and most Mac apps. Click an underline to fix it, or click any change to keep your original wording.
 - **Fix & rewrite in place.** Select text and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, then put the result back with <kbd>⌘</kbd><kbd>↩</kbd>. Keeps your voice, links, and formatting, and rewrites to **Formal**, **Friendly**, **Shorter**, or **Clearer** in one click.

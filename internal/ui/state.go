@@ -35,7 +35,7 @@ const (
 	pasteDelay    = 120 * time.Millisecond
 
 	appleIntelligenceURL = "x-apple.systempreferences:com.apple.Siri-Settings.extension"
-	levelsKept           = 32
+	levelsKept           = 80
 )
 
 type PageKind uint8
@@ -115,6 +115,7 @@ const (
 
 type DictationState struct {
 	Kind       DictationKind
+	Stopping   bool
 	StartedAt  time.Time
 	Took       time.Duration
 	Levels     []float32
@@ -170,25 +171,27 @@ type State struct {
 	LastHeight         int
 
 	// Reactive signals driving MyGo UI bindings.
-	SourceSig      *ui.Signal[string]
-	ShowChangesSig *ui.Signal[bool]
-	APIBaseSig     *ui.Signal[string]
-	APIKeySig      *ui.Signal[string]
-	ShortcutSig    *ui.Signal[ui.KeyShortcut]
-	ProviderIdx    *ui.Signal[int]
-	AppearanceIdx  *ui.Signal[int]
-	ReasoningSig   *ui.Signal[bool]
-	AtLoginSig     *ui.Signal[bool]
-	MenuBarSig     *ui.Signal[bool]
-	UnderlineSig   *ui.Signal[bool]
-	LangPickerOpen *ui.Signal[bool]
-	DarkSig        *ui.Signal[bool]
-	Tick           *ui.Signal[int]
-	AnswerTick     *ui.Signal[int]
-	DictTick       *ui.Signal[int]
+	SourceSig       *ui.Signal[string]
+	ShowChangesSig  *ui.Signal[bool]
+	APIBaseSig      *ui.Signal[string]
+	APIKeySig       *ui.Signal[string]
+	ShortcutSig     *ui.Signal[ui.KeyShortcut]
+	ProviderIdx     *ui.Signal[int]
+	AppearanceIdx   *ui.Signal[int]
+	ReasoningSig    *ui.Signal[bool]
+	AtLoginSig      *ui.Signal[bool]
+	MenuBarSig      *ui.Signal[bool]
+	UnderlineSig    *ui.Signal[bool]
+	LangPickerOpen  *ui.Signal[bool]
+	StylePickerOpen *ui.Signal[bool]
+	DarkSig         *ui.Signal[bool]
+	Tick            *ui.Signal[int]
+	AnswerTick      *ui.Signal[int]
+	DictTick        *ui.Signal[int]
 
 	shortcutRecording bool
 	syncingForm       bool
+	quitting          bool
 	refreshMu         sync.Mutex
 	onMain            func(func())
 	copyToClipboard   func(string)
@@ -225,13 +228,17 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		MenuBarSig:      ui.NewSignal(cfg.MenuBar),
 		UnderlineSig:    ui.NewSignal(cfg.UnderlineMistakes),
 		LangPickerOpen:  ui.NewSignal(false),
+		StylePickerOpen: ui.NewSignal(false),
 		DarkSig:         ui.NewSignal(false),
 		Tick:            ui.NewSignal(0),
 		AnswerTick:      ui.NewSignal(0),
 		DictTick:        ui.NewSignal(0),
 		onMain:          mygo.RunOnMain,
 		copyToClipboard: func(text string) { mygo.Clipboard.WriteText(text) },
-		quitApp:         func() { mygo.App.Quit() },
+	}
+	s.quitApp = func() {
+		s.quitting = true
+		mygo.App.Quit()
 	}
 	s.Saver = NewSaver(cfg, cfgPath, func(err error) {
 		s.post(func() {
@@ -317,10 +324,17 @@ func (s *State) CreateWindow() *mygo.Window {
 	w.OnBlur(func() {
 		s.Blurred()
 	})
+	w.OnMove(func() {
+		s.OverWord = nil
+	})
 	w.OnClose(func(e *mygo.CloseEvent) {
+		if s.quitting {
+			return
+		}
 		e.PreventDefault()
 		s.Hide()
 	})
+	native.ConfigurePanel()
 	s.Win = w
 	return w
 }
@@ -525,7 +539,7 @@ func (s *State) OpenFromMenuBar() {
 
 func (s *State) Show() {
 	if s.Win == nil {
-		return
+		s.CreateWindow()
 	}
 	if !s.Win.IsVisible() {
 		var x, y float64
@@ -554,6 +568,7 @@ func (s *State) Hide() {
 	s.Stop()
 	s.cancelDictation()
 	s.LangPickerOpen.Set(false)
+	s.StylePickerOpen.Set(false)
 	if s.Win != nil {
 		s.Win.Hide()
 	}
@@ -861,9 +876,7 @@ func (s *State) SetLanguage(lang string) {
 	s.Settings.Language = lang
 	s.save()
 	s.bump()
-	if s.Draft.Translated() {
-		s.StartAction(prompts.Translate())
-	}
+	s.StartAction(prompts.Translate())
 }
 
 func (s *State) ToggleFavourite(lang string) {
@@ -913,7 +926,7 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 	s.Dict = DictationState{
 		Kind:      DictationListening,
 		StartedAt: time.Now(),
-		Levels:    make([]float32, 0, levelsKept),
+		Levels:    make([]float32, levelsKept),
 		TimerStop: stopCh,
 	}
 	prob = native.StartDictation(&native.DictationHandler{
@@ -981,14 +994,17 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 }
 
 func (s *State) stopDictation() {
-	if s.Dict.Kind != DictationListening {
+	if s.Dict.Kind != DictationListening || s.Dict.Stopping {
 		return
 	}
+	s.Dict.Stopping = true
 	if s.Dict.TimerStop != nil {
 		close(s.Dict.TimerStop)
 		s.Dict.TimerStop = nil
 	}
 	s.Dict.Took = time.Since(s.Dict.StartedAt)
+	s.bump()
+	s.bumpDict()
 	native.StopDictation()
 	// Fallback timeout in case SFSpeechRecognizer never emits isFinal.
 	go func() {
@@ -1124,6 +1140,7 @@ func (s *State) OpenSettings() {
 		s.Update = UpdateState{Kind: UpdateIdle}
 	}
 	s.LangPickerOpen.Set(false)
+	s.StylePickerOpen.Set(false)
 	s.Page = PageSettings
 	if s.Models.Kind == ModelsIdle {
 		s.LoadModels()
@@ -1485,6 +1502,7 @@ func (s *State) report(msg string) {
 }
 
 func (s *State) Quitting() {
+	s.quitting = true
 	if err := s.Saver.Flush(); err != nil {
 		fmt.Fprintf(os.Stderr, "saving the settings: %v\n", err)
 	}
