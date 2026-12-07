@@ -29,15 +29,11 @@ A lightweight native Mac app that works in any app — no account, no subscripti
 <a id="get-started"></a>
 ## Install
 
-Works on **macOS 13+** (Apple silicon and Intel). The on-device model needs **macOS 26** on Apple silicon with Apple Intelligence turned on.
-
 Download from the [website](https://iyazerski.github.io/fettle/) or install directly:
 
 - **macOS (Universal):** [Fettle.dmg](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) · `brew install --cask iyazerski/tap/fettle`
 
-Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
-
-Open Fettle to pick your AI model and allow Accessibility when asked. Then select text in any app and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>.
+Works on macOS 13+ (Apple silicon & Intel). Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
 
 ## FAQ
 
