@@ -94,7 +94,7 @@ Not yet. Fettle is built for macOS 13+ on Apple silicon.
 
 ## Build from source
 
-Fettle is a native Rust app built on the [Rune](https://github.com/anomalyco/rune) UI framework.
+Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs.
 
 ```sh
 make dev       # build Fettle Dev.app, a debug copy that runs beside Fettle

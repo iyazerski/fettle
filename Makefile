@@ -1,32 +1,42 @@
-VERSION ?= $(shell sed -n 's/^version = "\([^"]*\)"$$/\1/p' Cargo.toml | head -n 1)
+VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 APPS ?= /Applications
-DEV_LOG = $(CURDIR)/target/debug/fettle-dev.log
+BUILD_DIR = build
+NATIVE_LIB = $(BUILD_DIR)/libfettle_native.dylib
+DEV_LOG = $(CURDIR)/$(BUILD_DIR)/fettle-dev.log
+LDFLAGS_BASE = -X github.com/iyazerski/fettle/internal/appinfo.Version=$(VERSION)
+
+.PHONY: native test dev install clean
+
+native: $(NATIVE_LIB)
+
+$(NATIVE_LIB): swift/fettle_native.swift scripts/build-native.sh
+	scripts/build-native.sh $(NATIVE_LIB)
+
+test: $(NATIVE_LIB)
+	CGO_ENABLED=0 go test ./...
+	go test -race ./...
 
 # Build Fettle.app and put it in $(APPS), replacing a running copy. Without
 # FETTLE_SIGN_IDENTITY it's signed ad hoc, and macOS asks for Accessibility again.
-install:
-	FETTLE_VERSION=$(VERSION) cargo build --release --locked
-	scripts/bundle.sh target/release/fettle $(VERSION) target
+install: $(NATIVE_LIB)
+	CGO_ENABLED=0 go build -ldflags "-s -w $(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle ./cmd/fettle
+	scripts/bundle.sh $(BUILD_DIR)/fettle $(NATIVE_LIB) $(VERSION) $(BUILD_DIR)
 	-pkill -x fettle
 	rm -rf $(APPS)/Fettle.app
-	cp -R target/Fettle.app $(APPS)/Fettle.app
+	cp -R $(BUILD_DIR)/Fettle.app $(APPS)/Fettle.app
 	open $(APPS)/Fettle.app
 
-# Build Fettle Dev.app from a debug build and (re)start it beside the installed
-# Fettle, with its own settings, sign-in and shortcut (⌃⌥⇧E). It's signed with a
-# local self-signed identity, so macOS keeps its Accessibility grant across builds.
-dev:
-	cargo build --locked
+# Build Fettle Dev.app and (re)start it beside the installed Fettle, with its own
+# settings, sign-in and shortcut (⌃⌥⇧E). It's signed with a local self-signed
+# identity, so macOS keeps its Accessibility grant across builds.
+dev: $(NATIVE_LIB)
+	CGO_ENABLED=0 go build -tags dev -ldflags "$(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle-dev ./cmd/fettle
 	keychain="$$(scripts/dev-identity.sh)" && \
 		FETTLE_DEV=1 FETTLE_SIGN_IDENTITY="Fettle Dev" FETTLE_SIGN_KEYCHAIN="$$keychain" \
-		scripts/bundle.sh target/debug/fettle $(VERSION) target/debug
+		scripts/bundle.sh $(BUILD_DIR)/fettle-dev $(NATIVE_LIB) $(VERSION) $(BUILD_DIR)
 	-pkill -x fettle-dev
 	for _ in $$(seq 50); do pgrep -qx fettle-dev || break; sleep 0.1; done
-	open --stdout "$(DEV_LOG)" --stderr "$(DEV_LOG)" "target/debug/Fettle Dev.app"
+	open --stdout "$(DEV_LOG)" --stderr "$(DEV_LOG)" "$(BUILD_DIR)/Fettle Dev.app"
 
-test:
-	cargo test --locked
-
-# Regenerate THIRD_PARTY_LICENSES.md after changing dependencies; CI checks it's current.
-licenses:
-	{ cargo about generate --fail about.hbs; cat assets/licenses/fonts.md; } > THIRD_PARTY_LICENSES.md
+clean:
+	rm -rf $(BUILD_DIR)

@@ -68,7 +68,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       ASSET: Fettle.zip
-      TARGET: aarch64-apple-darwin
+      GOARCH: arm64
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode 26
@@ -76,14 +76,17 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
         with:
-          targets: ${{ env.TARGET }}
-      - uses: Swatinem/rust-cache@v2.9.3
-      - name: Build binary
-        run: FETTLE_VERSION="$VERSION" cargo build --release --locked --target "$TARGET"
+          go-version-file: go.mod
+      - name: Build binary and native bridge
+        run: |
+          GOARCH="$GOARCH" scripts/build-native.sh build/libfettle_native.dylib
+          CGO_ENABLED=0 GOOS=darwin GOARCH="$GOARCH" go build \
+            -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=$VERSION" \
+            -o build/fettle ./cmd/fettle
       - name: Test binary
-        run: target/$TARGET/release/fettle --version
+        run: build/fettle --version
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
@@ -125,8 +128,8 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           mkdir dist
-          scripts/bundle.sh "target/$TARGET/release/fettle" "$VERSION" dist
-          team=$(sed -nE 's/.*subject\.OU\] = "([A-Z0-9]+)".*/\1/p' src/update.rs)
+          scripts/bundle.sh build/fettle build/libfettle_native.dylib "$VERSION" dist
+          team=$(sed -nE 's/.*subject\.OU\] = "([A-Z0-9]+)".*/\1/p' internal/update/update.go)
           test -n "$team"
           signer="=identifier \"dev.iyazerski.fettle\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$team\""
           if [ -n "${FETTLE_SIGN_IDENTITY:-}" ]; then

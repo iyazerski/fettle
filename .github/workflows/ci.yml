@@ -9,36 +9,30 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# Debug info makes up most of the cached target directory, and CI never reads it.
-env:
-  CARGO_PROFILE_DEV_DEBUG: 0
-
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
         with:
-          components: rustfmt
+          go-version-file: go.mod
       - name: Format
-        run: cargo fmt --all --check
-      - uses: taiki-e/install-action@v2.90.12
-        with:
-          tool: cargo-about
-      - name: Third-party licenses are current
         run: |
-          make licenses
-          git diff --exit-code THIRD_PARTY_LICENSES.md || {
-            echo "::error::THIRD_PARTY_LICENSES.md is stale: run make licenses and commit it"
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
             exit 1
-          }
+          fi
+      - name: Vet
+        run: go vet ./...
 
   macos:
     # Foundation Models needs the macOS 26 SDK, which Xcode 26 provides on macos-15.
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode 26
@@ -46,18 +40,20 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v5
         with:
-          components: clippy
-      - uses: Swatinem/rust-cache@v2.9.3
-      - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
+          go-version-file: go.mod
+      - name: Build native bridge
+        run: scripts/build-native.sh build/libfettle_native.dylib
       - name: Test
-        run: cargo test --locked
+        run: |
+          CGO_ENABLED=0 go test ./...
+          go test -race ./...
       - name: Check bundle
         run: |
-          cargo build --locked
-          scripts/bundle.sh target/debug/fettle 0.0.0 target
-          plutil -lint target/Fettle.app/Contents/Info.plist
+          CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=0.0.0" -o build/fettle ./cmd/fettle
+          build/fettle --version
+          scripts/bundle.sh build/fettle build/libfettle_native.dylib 0.0.0 build
+          plutil -lint build/Fettle.app/Contents/Info.plist
           plutil -lint assets/entitlements.plist
-          codesign --verify --strict target/Fettle.app
+          codesign --verify --strict --deep build/Fettle.app

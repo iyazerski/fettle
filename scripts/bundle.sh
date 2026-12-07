@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Usage: scripts/bundle.sh <binary> <version> <out-dir>
-# FETTLE_DEV must match the binary's build flavor in src/main.rs.
+# Usage: scripts/bundle.sh <binary> <dylib> <version> <out-dir>
+# FETTLE_DEV must match the binary's build flavor (-tags dev).
 # Set FETTLE_SIGN_IDENTITY for a stable Accessibility grant across rebuilds.
 set -euo pipefail
 
 binary=$1
-version=$2
-out=$3
+dylib=$2
+version=$3
+out=$4
 
 if [ "${FETTLE_DEV:-}" = 1 ]; then
   name="Fettle Dev"
@@ -20,20 +21,27 @@ fi
 
 app="$out/$name.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Frameworks" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/$executable"
+cp "$dylib" "$app/Contents/Frameworks/libfettle_native.dylib"
 cp assets/Fettle.icns "$app/Contents/Resources/Fettle.icns"
 cp LICENSE THIRD_PARTY_LICENSES.md "$app/Contents/Resources/"
 sed -e "s/@VERSION@/$version/g" -e "s/@NAME@/$name/g" -e "s/@BUNDLE_ID@/$id/g" \
   -e "s/@EXECUTABLE@/$executable/g" assets/Info.plist >"$app/Contents/Info.plist"
-sign_args=(--force --sign "${FETTLE_SIGN_IDENTITY:--}" --identifier "$id")
+
+sign_base=(--force --sign "${FETTLE_SIGN_IDENTITY:--}")
 if [ -n "${FETTLE_SIGN_KEYCHAIN:-}" ]; then
-  sign_args+=(--keychain "$FETTLE_SIGN_KEYCHAIN")
+  sign_base+=(--keychain "$FETTLE_SIGN_KEYCHAIN")
 fi
+sign_app=("${sign_base[@]}" --identifier "$id")
 case "${FETTLE_SIGN_IDENTITY:-}" in
   "Developer ID Application:"*)
-    sign_args+=(--options runtime --timestamp --entitlements assets/entitlements.plist)
+    sign_base+=(--timestamp)
+    sign_app+=(--options runtime --timestamp --entitlements assets/entitlements.plist)
     ;;
 esac
-codesign "${sign_args[@]}" "$app"
+
+# Inside-out signing: sign embedded dylib before the app bundle.
+codesign "${sign_base[@]}" "$app/Contents/Frameworks/libfettle_native.dylib"
+codesign "${sign_app[@]}" "$app"
 echo "$app"
