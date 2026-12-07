@@ -6,7 +6,9 @@ repo="iyazerski/fettle"
 asset="Fettle.zip"
 id="dev.iyazerski.fettle"
 # Every release is signed with this certificate; the checksum only catches damage.
-signer="=identifier \"$id\" and certificate leaf = H\"d92f0c1f8b4c244056244514e6e27e95cc431234\""
+leaf="d92f0c1f8b4c244056244514e6e27e95cc431234"
+team="78AKVJ55P3"
+signer="=identifier \"$id\" and (certificate leaf = H\"$leaf\" or (anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$team\"))"
 
 if [ "$(uname -s)-$(uname -m)" != "Darwin-arm64" ]; then
   echo "Fettle supports macOS on Apple silicon only." >&2

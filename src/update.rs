@@ -10,8 +10,16 @@ use crate::mac;
 
 const REPO: &str = "iyazerski/fettle";
 const ASSET: &str = "Fettle.zip";
-/// Pin the release signing certificate (`MACOS_CERT_P12` in CI); rotate this hash with it.
-const SIGNER: &str = r#"=identifier "dev.iyazerski.fettle" and certificate leaf = H"d92f0c1f8b4c244056244514e6e27e95cc431234""#;
+/// Keep this release-certificate requirement in sync with install.sh and CI signing.
+/// Accepts both the legacy self-signed cert (for the bridge release) and Apple Developer ID
+/// Application certs for team 78AKVJ55P3.
+const SIGNER: &str = concat!(
+    r#"=identifier "dev.iyazerski.fettle" and ("#,
+    r#"certificate leaf = H"d92f0c1f8b4c244056244514e6e27e95cc431234" or "#,
+    r#"(anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] "#,
+    r#"and certificate leaf[field.1.2.840.113635.100.6.1.13] "#,
+    r#"and certificate leaf[subject.OU] = "78AKVJ55P3"))"#,
+);
 
 pub async fn available(http: &reqwest::Client) -> Result<Option<String>> {
     let latest = latest(http).await?;
@@ -143,4 +151,26 @@ fn run(command: &mut Command) -> Result<()> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SIGNER;
+
+    #[test]
+    fn trusts_the_certificate_install_sh_trusts() {
+        let script = include_str!("../install.sh");
+        let leaf = script
+            .lines()
+            .find_map(|l| l.strip_prefix("leaf=\""))
+            .and_then(|l| l.strip_suffix('"'))
+            .expect("install.sh names the release certificate");
+        let team = script
+            .lines()
+            .find_map(|l| l.strip_prefix("team=\""))
+            .and_then(|l| l.strip_suffix('"'))
+            .expect("install.sh names the Apple Team ID");
+        assert!(SIGNER.contains(&format!("H\"{leaf}\"")));
+        assert!(SIGNER.contains(&format!("subject.OU] = \"{team}\"")));
+    }
 }
