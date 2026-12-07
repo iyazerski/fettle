@@ -68,7 +68,6 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       ASSET: Fettle.zip
-      TARGET: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode 26
@@ -76,14 +75,22 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-go@v6
         with:
-          targets: ${{ env.TARGET }}
-      - uses: Swatinem/rust-cache@v2.9.3
-      - name: Build binary
-        run: FETTLE_VERSION="$VERSION" cargo build --release --locked --target "$TARGET"
+          go-version-file: go.mod
+      - name: Build universal binary and native bridge
+        run: |
+          UNIVERSAL=1 scripts/build-native.sh build/libfettle_native.dylib
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build \
+              -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=$VERSION" \
+              -o "build/fettle-$arch" ./cmd/fettle
+          done
+          lipo -create -output build/fettle build/fettle-arm64 build/fettle-amd64
+          rm -f build/fettle-arm64 build/fettle-amd64
+          lipo -info build/fettle build/libfettle_native.dylib
       - name: Test binary
-        run: target/$TARGET/release/fettle --version
+        run: build/fettle --version
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: false
@@ -125,8 +132,8 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: |
           mkdir dist
-          scripts/bundle.sh "target/$TARGET/release/fettle" "$VERSION" dist
-          team=$(sed -nE 's/.*subject\.OU\] = "([A-Z0-9]+)".*/\1/p' src/update.rs)
+          scripts/bundle.sh build/fettle build/libfettle_native.dylib "$VERSION" dist
+          team=$(sed -nE 's/.*subject\.OU\] = "([A-Z0-9]+)".*/\1/p' internal/update/update.go)
           test -n "$team"
           signer="=identifier \"dev.iyazerski.fettle\" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = \"$team\""
           if [ -n "${FETTLE_SIGN_IDENTITY:-}" ]; then
@@ -260,7 +267,7 @@ jobs:
             cat <<EOF
           ## Install
 
-          - **Mac (Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
+          - **macOS (Apple silicon & Intel):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
           EOF
           } | gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
@@ -277,7 +284,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/tap_key"
           git clone --depth 1 git@github.com:iyazerski/homebrew-tap.git "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
-          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/fettle.rb
+          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/; /^  depends_on arch: :arm64$/d" Casks/fettle.rb
           git diff --stat
           if ! git diff --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

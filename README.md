@@ -7,7 +7,7 @@
 Fix grammar, rewrite, translate, and dictate in any Mac app.
 
 [![Latest release](https://img.shields.io/github/v/release/iyazerski/fettle?color=7c3aed)](https://github.com/iyazerski/fettle/releases/latest)
-[![macOS](https://img.shields.io/badge/macOS-13%2B%20·%20Apple%20silicon-black?logo=apple)](#install)
+[![macOS](https://img.shields.io/badge/macOS-13%2B%20·%20Universal-black?logo=apple)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iyazerski)
 
@@ -18,7 +18,7 @@ Fix grammar, rewrite, translate, and dictate in any Mac app.
 
 </div>
 
-A 10 MB native Mac app (~12 MB idle memory) that works in any app — no account, no subscription, and no browser extension.
+A lightweight native Mac app that works in any app — no account, no subscription, and no browser extension.
 
 - **Underlines as you type.** Marks mistakes in Mail, Slack, Notes, Chrome, and most Mac apps. Click an underline to fix it, or click any change to keep your original wording.
 - **Fix & rewrite in place.** Select text and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, then put the result back with <kbd>⌘</kbd><kbd>↩</kbd>. Keeps your voice, links, and formatting, and rewrites to **Formal**, **Friendly**, **Shorter**, or **Clearer** in one click.
@@ -29,11 +29,11 @@ A 10 MB native Mac app (~12 MB idle memory) that works in any app — no account
 <a id="get-started"></a>
 ## Install
 
-Works on **macOS 13+** on Apple silicon (M1 and newer). The on-device model needs **macOS 26** with Apple Intelligence turned on.
+Works on **macOS 13+** (Apple silicon and Intel). The on-device model needs **macOS 26** on Apple silicon with Apple Intelligence turned on.
 
 Download from the [website](https://iyazerski.github.io/fettle/) or install directly:
 
-- **macOS (Apple silicon):** [Fettle.dmg](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) · `brew install --cask iyazerski/tap/fettle`
+- **macOS (Universal):** [Fettle.dmg](https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg) · `brew install --cask iyazerski/tap/fettle`
 
 Every release is built by GitHub Actions ([verify a download](SECURITY.md#check-a-download)).
 
@@ -86,15 +86,15 @@ Fettle and the on-device model are free. Other models are billed by your ChatGPT
 
 </details>
 <details>
-<summary><b>Does it run on Intel Macs, Windows, or Linux?</b></summary>
+<summary><b>Does it run on Windows or Linux?</b></summary>
 
-Not yet. Fettle is built for macOS 13+ on Apple silicon.
+Not yet. Fettle runs on macOS 13+ on both Apple silicon and Intel Macs (Apple's on-device model requires Apple silicon and macOS 26).
 
 </details>
 
 ## Build from source
 
-Fettle is a native Rust app built on the [Rune](https://github.com/anomalyco/rune) UI framework.
+Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs.
 
 ```sh
 make dev       # build Fettle Dev.app, a debug copy that runs beside Fettle
