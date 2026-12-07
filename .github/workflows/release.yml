@@ -76,7 +76,7 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Build binary and native bridge

@@ -10,12 +10,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runs format, vet, macOS arm64 cross-compile, and all Go + UI tests on Ubuntu.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      native: ${{ steps.changes.outputs.native }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+        with:
+          fetch-depth: 2
+      - name: Check macOS-native inputs
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" == pull_request ]] &&
+            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/ assets/ .github/workflows/ci.yml; then
+            echo 'native=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Format
@@ -26,10 +42,18 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      - name: Vet
-        run: go vet ./...
+      - name: Vet and cross-compile macOS binary
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./...
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o "$RUNNER_TEMP/fettle" ./cmd/fettle
+      - name: Test Go packages and UI
+        run: go test -race $(go list ./... | grep -v '/internal/native$')
 
+  # Only spins up a macOS runner when Swift, native bindings, packaging, or CI change.
   macos:
+    needs: checks
+    if: needs.checks.outputs.native == 'true'
     # Foundation Models needs the macOS 26 SDK, which Xcode 26 provides on macos-15.
     runs-on: macos-15
     timeout-minutes: 15
@@ -40,15 +64,13 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
       - name: Build native bridge
         run: scripts/build-native.sh build/libfettle_native.dylib
-      - name: Test
-        run: |
-          CGO_ENABLED=0 go test ./...
-          go test -race ./...
+      - name: Test native bridge
+        run: CGO_ENABLED=0 go test -v ./internal/native
       - name: Check bundle
         run: |
           CGO_ENABLED=0 go build -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=0.0.0" -o build/fettle ./cmd/fettle
