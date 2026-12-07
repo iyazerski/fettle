@@ -68,7 +68,6 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
       ASSET: Fettle.zip
-      GOARCH: arm64
     steps:
       - uses: actions/checkout@v7
       - name: Select Xcode 26
@@ -79,12 +78,17 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - name: Build binary and native bridge
+      - name: Build universal binary and native bridge
         run: |
-          GOARCH="$GOARCH" scripts/build-native.sh build/libfettle_native.dylib
-          CGO_ENABLED=0 GOOS=darwin GOARCH="$GOARCH" go build \
-            -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=$VERSION" \
-            -o build/fettle ./cmd/fettle
+          UNIVERSAL=1 scripts/build-native.sh build/libfettle_native.dylib
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build \
+              -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=$VERSION" \
+              -o "build/fettle-$arch" ./cmd/fettle
+          done
+          lipo -create -output build/fettle build/fettle-arm64 build/fettle-amd64
+          rm -f build/fettle-arm64 build/fettle-amd64
+          lipo -info build/fettle build/libfettle_native.dylib
       - name: Test binary
         run: build/fettle --version
       - uses: astral-sh/setup-uv@v10.4.0
@@ -263,7 +267,7 @@ jobs:
             cat <<EOF
           ## Install
 
-          - **Mac (Apple silicon):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
+          - **macOS (Apple silicon & Intel):** [Fettle.dmg](https://github.com/$GH_REPO/releases/download/v$VERSION/Fettle.dmg) · \`brew install --cask iyazerski/tap/fettle\`
           EOF
           } | gh release create "v$VERSION" dist/* \
             --target "$GITHUB_SHA" \
@@ -280,7 +284,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/tap_key"
           git clone --depth 1 git@github.com:iyazerski/homebrew-tap.git "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
-          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/fettle.rb
+          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/; /^  depends_on arch: :arm64$/d" Casks/fettle.rb
           git diff --stat
           if ! git diff --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \

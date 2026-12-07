@@ -42,11 +42,13 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      - name: Vet and cross-compile macOS binary
+      - name: Vet and cross-compile macOS binaries
         run: |
           go vet ./...
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go vet ./...
-          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o "$RUNNER_TEMP/fettle" ./cmd/fettle
+          for arch in arm64 amd64; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go vet ./...
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -o "$RUNNER_TEMP/fettle-$arch" ./cmd/fettle
+          done
       - name: Test Go packages and UI
         run: go test -race $(go list ./... | grep -v '/internal/native$')
 
