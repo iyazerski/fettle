@@ -12,46 +12,9 @@ import (
 	"github.com/iyazerski/fettle/internal/settings"
 )
 
-type Rect struct {
-	X, Y, W, H float64
-}
-
-func (r Rect) Contains(px, py float64) bool {
-	return px >= r.X && px <= r.X+r.W && py >= r.Y && py <= r.Y+r.H
-}
-
-type Line struct {
-	Word Rect
-	At   int
-}
-
-type Copied struct {
-	Text string
-	Clip rich.Clip
-}
-
-type OnDevice struct{}
-
 func (OnDevice) Availability() llm.Availability { return llm.AvailabilityOldMacOS }
 func (OnDevice) Stream(context.Context, string, string, func(string)) error {
 	return errors.New("on-device model is only available on macOS")
-}
-
-type DictationProblem int32
-
-const (
-	DictationOK DictationProblem = iota
-	DictationSpeechOff
-	DictationMicrophoneOff
-	DictationUnavailable
-	DictationFailed
-)
-
-type DictationHandler struct {
-	OnWords func(text string, pause bool)
-	OnLevel func(level float32)
-	OnDone  func()
-	OnError func(msg string)
 }
 
 type AXApps struct{}
