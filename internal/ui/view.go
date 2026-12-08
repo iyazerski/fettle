@@ -438,8 +438,8 @@ func (st *State) translateControl() {
 func (st *State) languageListView() {
 	t := st.T()
 	favs, rest := st.Settings.PartitionLanguages()
-	st.Locale().SortLanguages(favs, nil)
-	st.Locale().SortLanguages(rest, nil)
+	st.Locale().SortLanguages(favs)
+	st.Locale().SortLanguages(rest)
 
 	ui.Column().Style(
 		s.Width(s.Fill),

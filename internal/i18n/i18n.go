@@ -43,15 +43,6 @@ var All = [12]Locale{
 	Korean,
 }
 
-func Parse(s string) (Locale, bool) {
-	for _, l := range All {
-		if string(l) == s {
-			return l, true
-		}
-	}
-	return English, false
-}
-
 func (l Locale) NativeName() string {
 	switch l {
 	case English:
@@ -83,7 +74,7 @@ func (l Locale) NativeName() string {
 	}
 }
 
-func (l Locale) Code() string {
+func (l Locale) code() string {
 	switch l {
 	case English:
 		return "en"
@@ -114,10 +105,6 @@ func (l Locale) Code() string {
 	}
 }
 
-func (l Locale) IsRTL() bool {
-	return l == Arabic
-}
-
 func FromPreferred(preferred []string) Locale {
 	for _, tag := range preferred {
 		code := tag
@@ -126,7 +113,7 @@ func FromPreferred(preferred []string) Locale {
 		}
 		code = strings.ToLower(code)
 		for _, l := range All {
-			if l.Code() == code {
+			if l.code() == code {
 				return l
 			}
 		}
@@ -135,16 +122,10 @@ func FromPreferred(preferred []string) Locale {
 }
 
 // SortLanguages sorts language keys by their localized display names.
-// If compare is non-nil (e.g. NSLocale localizedCompare from Swift), it is used.
-func (l Locale) SortLanguages(languages []string, compare func(localeCode, a, b string) int) {
+func (l Locale) SortLanguages(languages []string) {
 	t := l.Strings()
-	code := l.Code()
 	slices.SortFunc(languages, func(a, b string) int {
-		la, lb := t.Language(a), t.Language(b)
-		if compare != nil {
-			return compare(code, la, lb)
-		}
-		return strings.Compare(strings.ToLower(la), strings.ToLower(lb))
+		return strings.Compare(strings.ToLower(t.Language(a)), strings.ToLower(t.Language(b)))
 	})
 }
 
@@ -313,10 +294,8 @@ func (s *Strings) Style(style prompts.Style) string {
 }
 
 func (s *Strings) Language(lang string) string {
-	for i, name := range settings.Languages {
-		if name == lang {
-			return s.Languages[i]
-		}
+	if i, ok := slices.BinarySearch(settings.Languages[:], lang); ok {
+		return s.Languages[i]
 	}
 	return "?"
 }

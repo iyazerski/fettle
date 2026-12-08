@@ -29,7 +29,7 @@ func TestAllLocalesPopulatedAndSort(t *testing.T) {
 		}
 	}
 	langs := []string{"Vietnamese", "Arabic", "German", "Amharic"}
-	Spanish.SortLanguages(langs, nil)
+	Spanish.SortLanguages(langs)
 	if langs[0] != "German" {
 		t.Fatalf("expected German (Alemán) first in Spanish, got %v", langs)
 	}
