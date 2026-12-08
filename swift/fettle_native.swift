@@ -26,6 +26,13 @@ private func copyStringToHeap(_ s: String) -> (UnsafeMutablePointer<UInt8>?, Int
     copyToHeap(Data(s.utf8))
 }
 
+private func withUTF8Bytes(_ s: String, _ body: (UnsafePointer<UInt8>?, Int) -> Void) {
+    var copy = s
+    copy.withUTF8 { buf in
+        body(buf.baseAddress, buf.count)
+    }
+}
+
 private func appendU32(_ buf: inout Data, _ v: UInt32) {
     var le = v.littleEndian
     withUnsafeBytes(of: &le) { buf.append(contentsOf: $0) }
@@ -119,21 +126,15 @@ public func fettle_on_device_stream(
                 for try await partial in stream {
                     try Task.checkCancellation()
                     let full = partial.content
-                    if full.count > emitted.count && full.hasPrefix(emitted) {
-                        let delta = String(full.dropFirst(emitted.count))
+                    if full.utf8.count > emitted.utf8.count && full.hasPrefix(emitted) {
+                        let start = full.utf8.index(full.utf8.startIndex, offsetBy: emitted.utf8.count)
+                        let delta = String(full[start...])
                         emitted = full
-                        delta.utf8.withContiguousStorageIfAvailable { buf in
-                            if let base = buf.baseAddress, buf.count > 0 {
-                                onDelta(reqID, base, buf.count)
+                        withUTF8Bytes(delta) { ptr, count in
+                            if let ptr, count > 0 {
+                                onDelta(reqID, ptr, count)
                             }
-                        } ?? {
-                            let arr = Array(delta.utf8)
-                            arr.withUnsafeBufferPointer { buf in
-                                if let base = buf.baseAddress, buf.count > 0 {
-                                    onDelta(reqID, base, buf.count)
-                                }
-                            }
-                        }()
+                        }
                     }
                 }
                 onDone(reqID, 0, nil, 0)
@@ -151,14 +152,12 @@ public func fettle_on_device_stream(
                 default:
                     code = 4
                 }
-                let msg = Array(err.localizedDescription.utf8)
-                msg.withUnsafeBufferPointer { buf in
-                    onDone(reqID, code, buf.baseAddress, buf.count)
+                withUTF8Bytes(err.localizedDescription) { ptr, count in
+                    onDone(reqID, code, ptr, count)
                 }
             } catch {
-                let msg = Array(error.localizedDescription.utf8)
-                msg.withUnsafeBufferPointer { buf in
-                    onDone(reqID, 4, buf.baseAddress, buf.count)
+                withUTF8Bytes(error.localizedDescription) { ptr, count in
+                    onDone(reqID, 4, ptr, count)
                 }
             }
         }
@@ -167,9 +166,8 @@ public func fettle_on_device_stream(
     }
     #endif
 
-    let msg = Array("macOS 26 or later is required for Apple's on-device model".utf8)
-    msg.withUnsafeBufferPointer { buf in
-        onDone(reqID, 4, buf.baseAddress, buf.count)
+    withUTF8Bytes("macOS 26 or later is required for Apple's on-device model") { ptr, count in
+        onDone(reqID, 4, ptr, count)
     }
     return Unmanaged.passRetained(box).toOpaque()
 }
@@ -462,7 +460,7 @@ public func fettle_rtf_apply_runs(
         }
         let runsData = Data(bytes: runsPtr, count: runsLen)
         var at = 0
-        guard let count = readU32(runsData, &at) else {
+        guard let count = readU32(runsData, &at), Int(count) <= (runsData.count - at) / 4 else {
             outLen.pointee = 0
             return nil
         }
@@ -693,7 +691,8 @@ private func axChildren(_ element: AXUIElement) -> [AXUIElement] {
 }
 
 private final class AXAppsBox {
-    private var asked: [pid_t: String?] = [:]
+    private var seen: Set<pid_t> = []
+    private var enabled: [pid_t: String] = [:]
     private static var timeoutSet = false
 
     func focused() -> (pid_t, AXUIElement)? {
@@ -706,8 +705,8 @@ private final class AXAppsBox {
         let id = front.bundleIdentifier ?? ""
         if isSkippedApp(id) || pid == getpid() { return nil }
         let app = AXUIElementCreateApplication(pid)
-        if asked[pid] == nil {
-            asked[pid] = exposeWebContent(app, id)
+        if seen.insert(pid).inserted, let attr = exposeWebContent(app, id) {
+            enabled[pid] = attr
         }
         guard let el = axAttr(app, kAXFocusedUIElementAttribute),
               CFGetTypeID(el) == AXUIElementGetTypeID()
@@ -728,8 +727,7 @@ private final class AXAppsBox {
 
     deinit {
         if NSWorkspace.shared.isVoiceOverEnabled { return }
-        for (pid, attr) in asked {
-            guard let attr else { continue }
+        for (pid, attr) in enabled {
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetAttributeValue(app, attr as CFString, kCFBooleanFalse)
         }
@@ -823,6 +821,10 @@ private final class AXWakerBox: @unchecked Sendable {
     func wake() {
         CFRunLoopSourceSignal(source)
         CFRunLoopWakeUp(runLoop)
+    }
+
+    deinit {
+        CFRunLoopSourceInvalidate(source)
     }
 }
 
@@ -942,15 +944,15 @@ public func fettle_ax_field_read_utf16(
     }
 }
 
-@_cdecl("fettle_ax_field_selection")
-public func fettle_ax_field_selection(
+private func axRangeAttr(
     _ ptr: UnsafeMutableRawPointer,
+    _ attr: String,
     _ outStart: UnsafeMutablePointer<Int>,
     _ outEnd: UnsafeMutablePointer<Int>
 ) -> Int32 {
     autoreleasepool {
         let f = Unmanaged<AXFieldBox>.fromOpaque(ptr).takeUnretainedValue()
-        guard let v = axAttr(f.element, kAXSelectedTextRangeAttribute),
+        guard let v = axAttr(f.element, attr),
               CFGetTypeID(v) == AXValueGetTypeID()
         else { return 0 }
         var r = CFRange(location: 0, length: 0)
@@ -961,23 +963,22 @@ public func fettle_ax_field_selection(
     }
 }
 
+@_cdecl("fettle_ax_field_selection")
+public func fettle_ax_field_selection(
+    _ ptr: UnsafeMutableRawPointer,
+    _ outStart: UnsafeMutablePointer<Int>,
+    _ outEnd: UnsafeMutablePointer<Int>
+) -> Int32 {
+    axRangeAttr(ptr, kAXSelectedTextRangeAttribute, outStart, outEnd)
+}
+
 @_cdecl("fettle_ax_field_visible")
 public func fettle_ax_field_visible(
     _ ptr: UnsafeMutableRawPointer,
     _ outStart: UnsafeMutablePointer<Int>,
     _ outEnd: UnsafeMutablePointer<Int>
 ) -> Int32 {
-    autoreleasepool {
-        let f = Unmanaged<AXFieldBox>.fromOpaque(ptr).takeUnretainedValue()
-        guard let v = axAttr(f.element, kAXVisibleCharacterRangeAttribute),
-              CFGetTypeID(v) == AXValueGetTypeID()
-        else { return 0 }
-        var r = CFRange(location: 0, length: 0)
-        guard AXValueGetValue(v as! AXValue, .cfRange, &r), r.location >= 0, r.length >= 0 else { return 0 }
-        outStart.pointee = r.location
-        outEnd.pointee = r.location + r.length
-        return 1
-    }
+    axRangeAttr(ptr, kAXVisibleCharacterRangeAttribute, outStart, outEnd)
 }
 
 @_cdecl("fettle_ax_field_frame")
@@ -1384,9 +1385,15 @@ private let speechNoSpeechCode = 1110
 private final class DictationSession: @unchecked Sendable {
     let engine = AVAudioEngine()
     let request = SFSpeechAudioBufferRecognitionRequest()
-    var task: SFSpeechRecognitionTask?
+    private var task: SFSpeechRecognitionTask?
     private let lock = NSLock()
     private var stopped = false
+
+    func setTask(_ t: SFSpeechRecognitionTask?) {
+        lock.lock()
+        task = t
+        lock.unlock()
+    }
 
     func stop() {
         lock.lock()
@@ -1401,8 +1408,11 @@ private final class DictationSession: @unchecked Sendable {
 
     func cancel() {
         stop()
-        task?.cancel()
+        lock.lock()
+        let t = task
         task = nil
+        lock.unlock()
+        t?.cancel()
     }
 }
 
@@ -1479,35 +1489,45 @@ public func fettle_dictation_start(
         }
     }
 
-    session.task = recognizer.recognitionTask(with: session.request) { result, error in
+    let finishSession = {
+        session.stop()
+        dictationLock.lock()
+        if activeDictation === session {
+            activeDictation = nil
+        }
+        dictationLock.unlock()
+    }
+
+    session.setTask(recognizer.recognitionTask(with: session.request) { result, error in
         if let result {
             let text = result.bestTranscription.formattedString
             let pause: Int32 = result.speechRecognitionMetadata != nil ? 1 : 0
             let isFinal: Int32 = result.isFinal ? 1 : 0
-            let bytes = Array(text.utf8)
-            bytes.withUnsafeBufferPointer { buf in
-                onWords(reqID, buf.baseAddress, buf.count, pause, isFinal)
+            if result.isFinal {
+                finishSession()
+            }
+            withUTF8Bytes(text) { ptr, count in
+                onWords(reqID, ptr, count, pause, isFinal)
             }
         } else if let error = error as NSError? {
+            finishSession()
             if error.code == speechNoSpeechCode {
                 onWords(reqID, nil, 0, 0, 1)
             } else {
-                let bytes = Array(error.localizedDescription.utf8)
-                bytes.withUnsafeBufferPointer { buf in
-                    onError(reqID, buf.baseAddress, buf.count)
+                withUTF8Bytes(error.localizedDescription) { ptr, count in
+                    onError(reqID, ptr, count)
                 }
             }
         }
-    }
+    })
 
     session.engine.prepare()
     do {
         try session.engine.start()
     } catch {
         session.cancel()
-        let bytes = Array(error.localizedDescription.utf8)
-        bytes.withUnsafeBufferPointer { buf in
-            onError(reqID, buf.baseAddress, buf.count)
+        withUTF8Bytes(error.localizedDescription) { ptr, count in
+            onError(reqID, ptr, count)
         }
         return 4
     }
