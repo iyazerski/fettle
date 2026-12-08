@@ -18,6 +18,7 @@ type Saver struct {
 	saved    settings.Settings
 	pending  *settings.Settings
 	running  bool
+	lastErr  error
 	idleCond *sync.Cond
 }
 
@@ -57,14 +58,14 @@ func (s *Saver) drain() {
 		s.mu.Unlock()
 
 		err := s.write(*next, prev)
-		if err != nil {
-			if s.onError != nil {
-				s.onError(err)
-			}
-		} else {
-			s.mu.Lock()
+		s.mu.Lock()
+		s.lastErr = err
+		if err == nil {
 			s.saved = *next
-			s.mu.Unlock()
+		}
+		s.mu.Unlock()
+		if err != nil && s.onError != nil {
+			s.onError(err)
 		}
 	}
 }
@@ -84,12 +85,7 @@ func (s *Saver) Flush() error {
 	for s.running {
 		s.idleCond.Wait()
 	}
-	next := s.pending
-	s.pending = nil
-	prev := s.saved
+	err := s.lastErr
 	s.mu.Unlock()
-	if next == nil {
-		return nil
-	}
-	return s.write(*next, prev)
+	return err
 }
