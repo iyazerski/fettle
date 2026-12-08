@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/build-native.sh [out-path]
-# Compiles swift/fettle_native.swift into libfettle_native.dylib (weak-linking FoundationModels).
+# Compiles swift/*.swift into libfettle_native.dylib (weak-linking FoundationModels).
 # Set UNIVERSAL=1 to build a universal (arm64 + x86_64) library, or GOARCH=arm64|amd64 for one arch.
 set -euo pipefail
 
@@ -22,7 +22,7 @@ compile_one() {
     -framework Security \
     -framework Speech \
     -o "$dest" \
-    swift/fettle_native.swift
+    swift/*.swift
 }
 
 if [ "${UNIVERSAL:-}" = 1 ]; then
