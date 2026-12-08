@@ -1,6 +1,7 @@
 package dictation
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -8,12 +9,13 @@ import (
 // Transcript stitches SFSpeechRecognizer partial/final callbacks across pauses,
 // deduplicating repeated segments when recognition restarts or stops.
 type Transcript struct {
-	said string
-	kept *string
+	said    string
+	kept    string
+	hasKept bool
 }
 
 func (t *Transcript) Take(current string, pause bool) string {
-	if t.kept != nil && sameWords(*t.kept, current) {
+	if t.hasKept && sameWords(t.kept, current) {
 		return t.said
 	}
 	if t.said != "" && startsWithWords(current, t.said) {
@@ -21,11 +23,12 @@ func (t *Transcript) Take(current string, pause bool) string {
 	}
 	words := Join(t.said, current)
 	if pause {
-		c := current
-		t.kept = &c
+		t.kept = current
+		t.hasKept = true
 		t.said = words
 	} else {
-		t.kept = nil
+		t.kept = ""
+		t.hasKept = false
 	}
 	return words
 }
@@ -44,49 +47,16 @@ func Join(before, after string) string {
 }
 
 func splitWords(s string) []string {
-	var out []string
-	start := -1
-	for i, r := range s {
-		isWord := unicode.IsLetter(r) || unicode.IsNumber(r)
-		if isWord {
-			if start < 0 {
-				start = i
-			}
-		} else if start >= 0 {
-			out = append(out, s[start:i])
-			start = -1
-		}
-	}
-	if start >= 0 {
-		out = append(out, s[start:])
-	}
-	return out
+	return strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	})
 }
 
 func startsWithWords(s, prefix string) bool {
-	sw := splitWords(s)
-	pw := splitWords(prefix)
-	if len(sw) < len(pw) {
-		return false
-	}
-	for i := range pw {
-		if !strings.EqualFold(sw[i], pw[i]) {
-			return false
-		}
-	}
-	return true
+	sw, pw := splitWords(s), splitWords(prefix)
+	return len(sw) >= len(pw) && slices.EqualFunc(sw[:len(pw)], pw, strings.EqualFold)
 }
 
 func sameWords(a, b string) bool {
-	aw := splitWords(a)
-	bw := splitWords(b)
-	if len(aw) != len(bw) {
-		return false
-	}
-	for i := range aw {
-		if !strings.EqualFold(aw[i], bw[i]) {
-			return false
-		}
-	}
-	return true
+	return slices.EqualFunc(splitWords(a), splitWords(b), strings.EqualFold)
 }

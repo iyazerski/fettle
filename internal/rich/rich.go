@@ -26,7 +26,10 @@ const (
 	alignTimeout = 200 * time.Millisecond
 )
 
-var hiddenTags = []string{"head", "script", "style", "title"}
+var (
+	hiddenTags       = []string{"head", "script", "style", "title"}
+	htmlTextReplacer = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+)
 
 type Item struct {
 	Kind string
@@ -73,19 +76,15 @@ func applyEdits(texts []string, oldText string, edits []diff.CharEdit) bool {
 	joined := strings.Join(texts, "")
 	same := diff.AlignRunes(oldText, joined, alignTimeout)
 
-	type movedEdit struct {
-		r    diff.Range
-		text string
-	}
-	moved := make([]movedEdit, 0, len(edits))
+	moved := make([]diff.CharEdit, 0, len(edits))
 	for _, e := range edits {
 		found := false
 		for _, s := range same {
 			if s.Old.Start <= e.Range.Start && e.Range.End <= s.Old.End {
 				start := s.NewStart + e.Range.Start - s.Old.Start
-				moved = append(moved, movedEdit{
-					r:    diff.Range{Start: start, End: start + e.Range.Len()},
-					text: e.Text,
+				moved = append(moved, diff.CharEdit{
+					Range: diff.Range{Start: start, End: start + e.Range.Len()},
+					Text:  e.Text,
 				})
 				found = true
 				break
@@ -96,7 +95,7 @@ func applyEdits(texts []string, oldText string, edits []diff.CharEdit) bool {
 		}
 	}
 	for _, m := range moved {
-		splice(texts, m.r, m.text)
+		splice(texts, m.Range, m.Text)
 	}
 	return true
 }
@@ -175,18 +174,13 @@ func editHTML(data []byte, edit func([]string) bool) []byte {
 		if texts[i] == orig[i] {
 			out.WriteString(source[r.Start:r.End])
 		} else {
-			out.WriteString(encodeHTMLText(texts[i]))
+			// Escape &, <, and > without mangling quotes inside text nodes.
+			out.WriteString(htmlTextReplacer.Replace(texts[i]))
 		}
 		at = r.End
 	}
 	out.WriteString(source[at:])
 	return []byte(out.String())
-}
-
-// encodeHTMLText escapes &, <, and > without mangling quotes inside text nodes.
-func encodeHTMLText(s string) string {
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
-	return r.Replace(s)
 }
 
 func htmlTextNodes(src string) []diff.Range {
@@ -296,7 +290,6 @@ func editTexty(texty string, edit func([]string) bool) (string, bool) {
 		}
 		if s, ok := op["insert"].(string); ok {
 			texts = append(texts, s)
-			op["insert"] = ""
 		}
 	}
 	if !edit(texts) {
@@ -311,9 +304,6 @@ func editTexty(texty string, edit func([]string) bool) (string, bool) {
 			continue
 		}
 		if _, ok := op["insert"].(string); ok {
-			if ti >= len(texts) {
-				return "", false
-			}
 			v := texts[ti]
 			ti++
 			if v == "" {
@@ -337,7 +327,7 @@ func unpickle(data []byte) ([]pickleEntry, bool) {
 	}
 	at := 4
 	take := func(n int) ([]byte, bool) {
-		if n < 0 || at+n > len(data) {
+		if n < 0 || n > len(data)-at {
 			return nil, false
 		}
 		b := data[at : at+n]
@@ -368,7 +358,7 @@ func unpickle(data []byte) ([]pickleEntry, bool) {
 	}
 
 	count, ok := readU32()
-	if !ok {
+	if !ok || uint64(count) > uint64(len(data)-at)/8 {
 		return nil, false
 	}
 	out := make([]pickleEntry, 0, count)

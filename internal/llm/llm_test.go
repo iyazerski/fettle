@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -139,14 +140,19 @@ func TestOAuthCallbackHandlesIdleAndOtherRequests(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	go func() {
+	var wg sync.WaitGroup
+	wg.Go(func() {
 		idle, err := net.Dial("tcp", ln.Addr().String())
 		if err == nil {
 			defer idle.Close()
 		}
-		_, _ = http.Get(fmt.Sprintf("http://%s/favicon.ico", ln.Addr()))
-		_, _ = http.Get(fmt.Sprintf("http://%s/auth/callback?code=c1&state=s1", ln.Addr()))
-	}()
+		for _, path := range []string{"/favicon.ico", "/auth/callback?code=c1&state=s1"} {
+			if resp, err := http.Get(fmt.Sprintf("http://%s%s", ln.Addr(), path)); err == nil {
+				_ = resp.Body.Close()
+			}
+		}
+	})
+	defer wg.Wait()
 
 	code, err := waitForOAuthCallback(ctx, ln, "s1")
 	if err != nil || code != "c1" {

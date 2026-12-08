@@ -6,6 +6,7 @@ import (
 	"image/png"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/iyazerski/fettle/internal/appinfo"
 )
 
 func svgIcon(body string) *ui.SVG {
@@ -25,10 +26,6 @@ var (
 	iconReplace = svgIcon(`<path d="M19 5v6.5a3 3 0 0 1-3 3H5.5M9.5 10.5l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`)
 	iconAlert   = svgIcon(`<circle cx="12" cy="12" r="8.75" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M12 7.75v5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="16.25" r="1.1" fill="currentColor"/>`)
 	iconPen     = svgIcon(`<path d="M4.75 19.25h4l10-10a2.12 2.12 0 0 0-3-3l-10 10zM13.75 8.25l2 2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`)
-	iconBrief   = svgIcon(`<rect x="3.75" y="7.25" width="16.5" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M8.75 7.25V5.5a1.75 1.75 0 0 1 1.75-1.75h3a1.75 1.75 0 0 1 1.75 1.75v1.75M3.75 12.5h16.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`)
-	iconSmile   = svgIcon(`<circle cx="12" cy="12" r="8.75" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M8.5 14.25a4.5 4.5 0 0 0 7 0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="9.25" cy="9.75" r="1.1" fill="currentColor"/><circle cx="14.75" cy="9.75" r="1.1" fill="currentColor"/>`)
-	iconShorter = svgIcon(`<path d="M4.75 7h14.5M4.75 12h9.5M4.75 17h4.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>`)
-	iconEye     = svgIcon(`<path d="M2.75 12S6.25 5.75 12 5.75 21.25 12 21.25 12 17.75 18.25 12 18.25 2.75 12 2.75 12z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.75" fill="none" stroke="currentColor" stroke-width="1.75"/>`)
 	iconPin     = svgIcon(`<path d="M8.5 3.75h7M9.75 3.75v5.5L6.5 13.5h11l-3.25-4.25v-5.5M12 13.5v6.75" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`)
 	iconMic     = svgIcon(`<rect x="8.75" y="2.75" width="6.5" height="11.5" rx="3.25" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5v3.75" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>`)
 	iconStop    = svgIcon(`<rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor"/>`)
@@ -37,12 +34,15 @@ var (
 	iconDl      = svgIcon(`<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`)
 )
 
-func trayIconPNG(dev bool) []byte {
-	svg := iconSparkle
-	if dev {
-		svg = iconHammer
+func appIcon() *ui.SVG {
+	if appinfo.Dev {
+		return iconHammer
 	}
-	img := svg.Image(36, 36, color.Black)
+	return iconSparkle
+}
+
+func trayIconPNG() []byte {
+	img := appIcon().Image(36, 36, color.Black)
 	var buf bytes.Buffer
 	_ = png.Encode(&buf, img)
 	return buf.Bytes()

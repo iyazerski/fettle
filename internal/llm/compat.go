@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 )
@@ -37,11 +38,7 @@ func streamCompat(ctx context.Context, client *http.Client, base, key string, as
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	resp, err = checkResponse(resp)
+	resp, err := doChecked(client, req)
 	if err != nil {
 		return err
 	}
@@ -64,7 +61,7 @@ func streamCompat(ctx context.Context, client *http.Client, base, key string, as
 			return sseMore, err
 		}
 		if ev.Error != nil {
-			return sseMore, fmt.Errorf("%s", extractErrorMessage(data))
+			return sseMore, errors.New(extractErrorMessage(data))
 		}
 		if len(ev.Choices) > 0 {
 			c := ev.Choices[0]
@@ -91,11 +88,7 @@ func compatModels(ctx context.Context, client *http.Client, base, key string) ([
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	resp, err = checkResponse(resp)
+	resp, err := doChecked(client, req)
 	if err != nil {
 		return nil, err
 	}

@@ -204,11 +204,7 @@ func (st *State) mainView() {
 	t := st.T()
 	st.headerView(
 		func() {
-			ic := iconSparkle
-			if appinfo.Dev {
-				ic = iconHammer
-			}
-			ui.Icon(ic).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			ui.Icon(appIcon()).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
 		},
 		appinfo.Name(),
 		func() {
@@ -239,32 +235,24 @@ func (st *State) mainView() {
 
 func (st *State) sourceView() {
 	t := st.T()
-	switch st.Dict.Kind {
-	case DictationListening:
-		if st.Dict.Stopping {
+	if st.Dict.Kind == DictationListening || st.Dict.Kind == DictationWriting {
+		if st.Dict.Kind == DictationListening && !st.Dict.Stopping {
+			st.recorderView(func() {
+				ui.PrimaryButton("").
+					Label(t.StopDictating).
+					Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
+					OnClick(func() { st.Dictate() }).
+					Children(func() {
+						ui.Icon(iconMic).Style(s.Width(14), s.Height(14))
+					})
+			})
+		} else {
 			st.recorderView(func() {
 				ui.Row().Style(s.Width(26), s.Height(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 					ui.Spinner().Style(s.FontSize(12))
 				})
 			})
-			return
 		}
-		st.recorderView(func() {
-			ui.PrimaryButton("").
-				Label(t.StopDictating).
-				Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
-				OnClick(func() { st.Dictate() }).
-				Children(func() {
-					ui.Icon(iconMic).Style(s.Width(14), s.Height(14))
-				})
-		})
-		return
-	case DictationWriting:
-		st.recorderView(func() {
-			ui.Row().Style(s.Width(26), s.Height(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
-				ui.Spinner().Style(s.FontSize(12))
-			})
-		})
 		return
 	}
 
@@ -438,8 +426,8 @@ func (st *State) translateControl() {
 func (st *State) languageListView() {
 	t := st.T()
 	favs, rest := st.Settings.PartitionLanguages()
-	st.Locale().SortLanguages(favs, nil)
-	st.Locale().SortLanguages(rest, nil)
+	st.Locale().SortLanguages(favs)
+	st.Locale().SortLanguages(rest)
 
 	ui.Column().Style(
 		s.Width(s.Fill),
@@ -554,10 +542,9 @@ func (st *State) rewriteControl() {
 					if sty == prompts.StyleShorter {
 						m.Separator()
 					}
-					picked := sty
-					m.Item(t.Style(picked)).
-						Checked(picked == cur).
-						OnClick(func() { st.SetStyle(picked) })
+					m.Item(t.Style(sty)).
+						Checked(sty == cur).
+						OnClick(func() { st.SetStyle(sty) })
 				}
 			}, ui.PopoverMenuButtonOptions{
 				Open: st.StylePickerOpen,
@@ -687,6 +674,7 @@ func (st *State) answerView(ans *Answer) {
 					})
 
 				ui.PrimaryButton("").
+					Tooltip(t.ReplaceHelp).
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 					OnClick(func() { st.ReplaceResult() }).
 					Children(func() {
@@ -724,42 +712,35 @@ func (st *State) diffTextView(changes []diff.Piece) {
 			}
 			prev = np.Piece.Kind
 			piece := np.Piece
-			changeIdx := np.Change
 			switch piece.Kind {
 			case diff.Same:
 				ui.Text(piece.Text)
 			case diff.Removed:
-				run := ui.Text(piece.Text).Style(
-					s.TextColor(delFG),
-					s.Background(delBG),
-					s.Strikethrough(true),
-					s.Padding(0, 2),
-					s.Radius(3),
-					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(s.RGBA(239, 68, 68, 0.35))),
-				)
-				if changeIdx >= 0 {
-					idx := changeIdx
-					run.Tooltip(t.KeepOriginal).OnClick(func() {
-						st.KeepChange(idx, diff.Removed)
-					})
-				}
+				ui.Text(piece.Text).
+					Tooltip(t.KeepOriginal).
+					Style(
+						s.TextColor(delFG),
+						s.Background(delBG),
+						s.Strikethrough(true),
+						s.Padding(0, 2),
+						s.Radius(3),
+						s.Cursor(s.CursorPointer),
+						s.Hover(s.Background(s.RGBA(239, 68, 68, 0.35))),
+					).
+					OnClick(func() { st.KeepChange(np.Change, diff.Removed) })
 			case diff.Added:
-				run := ui.Text(piece.Text).Style(
-					s.TextColor(addFG),
-					s.Background(addBG),
-					s.FontWeight(s.Medium),
-					s.Padding(0, 2),
-					s.Radius(3),
-					s.Cursor(s.CursorPointer),
-					s.Hover(s.Background(s.RGBA(34, 197, 94, 0.35))),
-				)
-				if changeIdx >= 0 {
-					idx := changeIdx
-					run.Tooltip(t.KeepChange).OnClick(func() {
-						st.KeepChange(idx, diff.Added)
-					})
-				}
+				ui.Text(piece.Text).
+					Tooltip(t.KeepChange).
+					Style(
+						s.TextColor(addFG),
+						s.Background(addBG),
+						s.FontWeight(s.Medium),
+						s.Padding(0, 2),
+						s.Radius(3),
+						s.Cursor(s.CursorPointer),
+						s.Hover(s.Background(s.RGBA(34, 197, 94, 0.35))),
+					).
+					OnClick(func() { st.KeepChange(np.Change, diff.Added) })
 			}
 		}
 	}).Selectable().Style(s.FontSize(13.5), s.LineHeight(1.5))

@@ -138,10 +138,6 @@ func (c Credentials) Clone() Credentials {
 	}
 }
 
-func (c Credentials) Equal(other Credentials) bool {
-	return c.APIKey == other.APIKey && c.ChatGPT.Equal(other.ChatGPT)
-}
-
 type Settings struct {
 	Provider           Provider      `json:"provider"`
 	Credentials        Credentials   `json:"-"`
@@ -198,10 +194,6 @@ func HomeDir() string {
 
 func DefaultPath() string {
 	return filepath.Join(HomeDir(), "Library", "Application Support", appinfo.Name(), "settings.json")
-}
-
-func LockPath() string {
-	return filepath.Join(filepath.Dir(DefaultPath()), "fettle.lock")
 }
 
 func Load(path string) Settings {

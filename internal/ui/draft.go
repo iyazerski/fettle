@@ -120,10 +120,6 @@ func (d *Draft) Fixed() (string, bool) {
 	return d.Answer.Status.Text, true
 }
 
-func (d *Draft) Translated() bool {
-	return d.Answer != nil && d.Answer.Action.Kind == prompts.ActionTranslate
-}
-
 func (d *Draft) MarkCopied() {
 	if d.Answer != nil && d.Answer.Status.Kind == StatusDone {
 		d.Answer.Status.Copied = true
@@ -137,11 +133,9 @@ func Complete(action prompts.Action, source, raw, emptyMsg string) Status {
 	if cleaned == "" {
 		return Status{Kind: StatusFailed, Err: emptyMsg}
 	}
-	if action.Kind == prompts.ActionFix || action.Kind == prompts.ActionRewrite {
-		cleaned = hyphens.Restore(source, cleaned)
-	}
 	var changes []diff.Piece
 	if action.Kind == prompts.ActionFix || action.Kind == prompts.ActionRewrite {
+		cleaned = hyphens.Restore(source, cleaned)
 		changes = diff.Words(source, cleaned)
 	}
 	return Status{

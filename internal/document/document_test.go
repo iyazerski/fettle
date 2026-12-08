@@ -21,7 +21,7 @@ func checkAll(doc *Document) []string {
 		text := string(utf16.Decode(req.Text))
 		var found []Range
 		at := 0
-		for _, w := range strings.Split(text, " ") {
+		for w := range strings.SplitSeq(text, " ") {
 			wLen := len(units(w))
 			if strings.HasPrefix(w, "x") {
 				found = append(found, Range{Start: at, End: at + wLen})

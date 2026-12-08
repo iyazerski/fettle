@@ -207,6 +207,7 @@ func (w *AXWatch) Close() {
 }
 
 type AXWaker struct {
+	mu  sync.Mutex
 	ptr uintptr
 }
 
@@ -222,16 +223,26 @@ func NewAXWaker() *AXWaker {
 }
 
 func (w *AXWaker) Wake() {
-	if w != nil && w.ptr != 0 {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	if w.ptr != 0 {
 		fnAXWakerWake(w.ptr)
 	}
+	w.mu.Unlock()
 }
 
 func (w *AXWaker) Close() {
-	if w != nil && w.ptr != 0 {
+	if w == nil {
+		return
+	}
+	w.mu.Lock()
+	if w.ptr != 0 {
 		fnAXWakerFree(w.ptr)
 		w.ptr = 0
 	}
+	w.mu.Unlock()
 }
 
 func AXWait(d time.Duration) {
@@ -310,23 +321,6 @@ func StopClickMonitor() {
 }
 
 // --- Dictation ---
-
-type DictationProblem int32
-
-const (
-	DictationOK            DictationProblem = 0
-	DictationSpeechOff     DictationProblem = 1
-	DictationMicrophoneOff DictationProblem = 2
-	DictationUnavailable   DictationProblem = 3
-	DictationFailed        DictationProblem = 4
-)
-
-type DictationHandler struct {
-	OnWords func(text string, pause bool)
-	OnLevel func(level float32)
-	OnDone  func()
-	OnError func(msg string)
-}
 
 var (
 	dictMu       sync.Mutex

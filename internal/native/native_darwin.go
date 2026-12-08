@@ -35,24 +35,6 @@ const (
 	errSecNotFound         = -25300
 )
 
-type Rect struct {
-	X, Y, W, H float64
-}
-
-func (r Rect) Contains(px, py float64) bool {
-	return px >= r.X && px <= r.X+r.W && py >= r.Y && py <= r.Y+r.H
-}
-
-type Line struct {
-	Word Rect
-	At   int
-}
-
-type Copied struct {
-	Text string
-	Clip rich.Clip
-}
-
 var (
 	initOnce sync.Once
 	initErr  error
@@ -251,19 +233,18 @@ func copyAndFreeBytes(ptr *byte, length int) []byte {
 	return out
 }
 
-func copyBytes(ptr *byte, length int) []byte {
+func copyString(ptr *byte, length int) string {
 	if ptr == nil || length <= 0 {
-		return nil
+		return ""
 	}
-	src := unsafe.Slice(ptr, length)
-	out := make([]byte, length)
-	copy(out, src)
-	return out
+	return strings.Clone(unsafe.String(ptr, length))
 }
 
 // --- On-device Apple Intelligence ---
 
 type onDeviceReq struct {
+	mu      sync.Mutex
+	closed  bool
 	onDelta func(string)
 	done    chan error
 }
@@ -273,8 +254,6 @@ var (
 	onDeviceMu   sync.Mutex
 	onDeviceReqs = map[uint64]*onDeviceReq{}
 )
-
-type OnDevice struct{}
 
 func (OnDevice) Availability() llm.Availability {
 	if err := Init(); err != nil {
@@ -302,6 +281,10 @@ func (OnDevice) Stream(ctx context.Context, instructions, prompt string, onDelta
 		onDeviceMu.Lock()
 		delete(onDeviceReqs, id)
 		onDeviceMu.Unlock()
+		// Wait for any in-flight delta callback so onDelta never runs after Stream returns.
+		req.mu.Lock()
+		req.closed = true
+		req.mu.Unlock()
 	}()
 
 	select {
@@ -506,7 +489,7 @@ func decodeFirstItem(raw []byte) (string, rich.Clip) {
 	if !ok {
 		return text, nil
 	}
-	clip := make(rich.Clip, 0, count)
+	clip := make(rich.Clip, 0, min(count, (len(raw)-at)/8))
 	for range count {
 		kLen, ok := readU32()
 		if !ok || at+kLen > len(raw) {
@@ -544,6 +527,9 @@ func decodeStringList(raw []byte) ([]string, bool) {
 	}
 	count := int(binary.LittleEndian.Uint32(raw[:4]))
 	at := 4
+	if count > (len(raw)-at)/4 {
+		return nil, false
+	}
 	out := make([]string, 0, count)
 	for range count {
 		if at+4 > len(raw) {
@@ -645,18 +631,22 @@ func OverWord(word Rect, width, height, gap float64) (float64, float64, bool) {
 
 func registerCallbacks() {
 	cbOnDeviceDelta = purego.NewCallback(func(reqID uint64, ptr *byte, length int) uintptr {
-		chunk := string(copyBytes(ptr, length))
+		chunk := copyString(ptr, length)
 		onDeviceMu.Lock()
 		req := onDeviceReqs[reqID]
 		onDeviceMu.Unlock()
-		if req != nil && req.onDelta != nil && chunk != "" {
-			req.onDelta(chunk)
+		if req != nil && chunk != "" {
+			req.mu.Lock()
+			if !req.closed && req.onDelta != nil {
+				req.onDelta(chunk)
+			}
+			req.mu.Unlock()
 		}
 		return 0
 	})
 
 	cbOnDeviceDone = purego.NewCallback(func(reqID uint64, code int32, ptr *byte, length int) uintptr {
-		msg := string(copyBytes(ptr, length))
+		msg := copyString(ptr, length)
 		onDeviceMu.Lock()
 		req := onDeviceReqs[reqID]
 		onDeviceMu.Unlock()
@@ -709,7 +699,7 @@ func registerCallbacks() {
 	})
 
 	cbDictWords = purego.NewCallback(func(reqID uint64, ptr *byte, length int, pause, isFinal int32) uintptr {
-		text := string(copyBytes(ptr, length))
+		text := copyString(ptr, length)
 		dictMu.Lock()
 		h := dictActive
 		activeID := dictActiveID
@@ -737,7 +727,7 @@ func registerCallbacks() {
 	})
 
 	cbDictError = purego.NewCallback(func(reqID uint64, ptr *byte, length int) uintptr {
-		msg := string(copyBytes(ptr, length))
+		msg := copyString(ptr, length)
 		dictMu.Lock()
 		h := dictActive
 		activeID := dictActiveID

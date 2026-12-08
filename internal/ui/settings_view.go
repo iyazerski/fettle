@@ -336,7 +336,7 @@ func (st *State) accessibilityControl() {
 		if st.AskedAccess {
 			ui.Button(t.CheckAgain).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.RecheckAccessibility() })
 		}
-		ui.Button(t.Allow).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.AllowAccessibility() })
+		ui.Button(t.Allow).Tooltip(t.AllowHelp).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.AllowAccessibility() })
 	})
 }
 
@@ -370,6 +370,7 @@ func (st *State) aboutRow() {
 				ui.Button(t.CheckUpdates).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.CheckUpdate() })
 			case UpdateAvailable:
 				ui.PrimaryButton("").
+					Tooltip(t.UpdateHelp).
 					Style(s.Radius(14), s.Padding(4, 10), s.Gap(5), s.Align(s.Center)).
 					OnClick(func() { st.InstallUpdate() }).
 					Children(func() {

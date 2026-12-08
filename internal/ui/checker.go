@@ -7,7 +7,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
-	"sync"
+	"sort"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -66,7 +66,6 @@ const (
 	cmdOpen
 	cmdLocate
 	cmdReplace
-	cmdStop
 )
 
 type checkerCmd struct {
@@ -96,6 +95,7 @@ type Checker struct {
 
 type checkerWorkerHandle struct {
 	cmds  chan checkerCmd
+	stop  chan struct{}
 	waker *native.AXWaker
 	done  chan struct{}
 }
@@ -110,6 +110,13 @@ func (h *checkerWorkerHandle) send(cmd checkerCmd) {
 	}
 }
 
+func (h *checkerWorkerHandle) signalStop() {
+	close(h.stop)
+	if h.waker != nil {
+		h.waker.Wake()
+	}
+}
+
 func (c *Checker) Start(cb checkerCallbacks) {
 	if c.running != nil {
 		return
@@ -118,6 +125,7 @@ func (c *Checker) Start(cb checkerCallbacks) {
 	runID := c.started
 
 	cmds := make(chan checkerCmd, 128)
+	stop := make(chan struct{})
 	ready := make(chan *native.AXWaker, 1)
 	done := make(chan struct{})
 
@@ -133,7 +141,7 @@ func (c *Checker) Start(cb checkerCallbacks) {
 		}
 		defer waker.Close()
 
-		w := newCheckerWorker(runID, cmds, cb)
+		w := newCheckerWorker(runID, cmds, stop, cb)
 		defer w.close()
 		w.run()
 	}()
@@ -142,13 +150,13 @@ func (c *Checker) Start(cb checkerCallbacks) {
 	if waker == nil {
 		return
 	}
-	c.running = &checkerWorkerHandle{cmds: cmds, waker: waker, done: done}
+	c.running = &checkerWorkerHandle{cmds: cmds, stop: stop, waker: waker, done: done}
 	native.StartClickMonitor(cb.clickedOutside)
 }
 
 func (c *Checker) Stop() {
 	if c.running != nil {
-		c.running.send(checkerCmd{kind: cmdStop})
+		c.running.signalStop()
 		c.running = nil
 	}
 	native.StopClickMonitor()
@@ -159,7 +167,7 @@ func (c *Checker) Quit() {
 	if c.running != nil {
 		h := c.running
 		c.running = nil
-		h.send(checkerCmd{kind: cmdStop})
+		h.signalStop()
 		select {
 		case <-h.done:
 		case <-time.After(checkerQuitWait):
@@ -266,7 +274,6 @@ type checkerSession struct {
 	doc     *document.Document
 	edited  time.Time
 	layout  fieldLayout
-	reqID   uint64
 	reqStop context.CancelFunc
 }
 
@@ -311,6 +318,7 @@ func (p *openedParagraph) selectRange() bool {
 type checkerWorker struct {
 	id        uint64
 	cmds      chan checkerCmd
+	stop      chan struct{}
 	cb        checkerCallbacks
 	apps      *native.AXApps
 	checks    uint64
@@ -324,13 +332,13 @@ type checkerWorker struct {
 	opened    *openedParagraph
 	nextTick  time.Time
 	idleAt    time.Time
-	mu        sync.Mutex
 }
 
-func newCheckerWorker(id uint64, cmds chan checkerCmd, cb checkerCallbacks) *checkerWorker {
+func newCheckerWorker(id uint64, cmds chan checkerCmd, stop chan struct{}, cb checkerCallbacks) *checkerWorker {
 	return &checkerWorker{
 		id:       id,
 		cmds:     cmds,
+		stop:     stop,
 		cb:       cb,
 		apps:     native.NewAXApps(),
 		fixes:    make(map[string]Fix),
@@ -374,24 +382,25 @@ func (w *checkerWorker) run() {
 		if !w.idleAt.IsZero() && w.idleAt.Before(due) {
 			due = w.idleAt
 		}
-		wait := time.Until(due)
-		if wait < 0 {
-			wait = 0
-		}
+		wait := max(time.Until(due), 0)
 		native.AXWait(wait)
 
+	drain:
 		for {
 			select {
+			case <-w.stop:
+				return
+			default:
+			}
+			select {
+			case <-w.stop:
+				return
 			case cmd := <-w.cmds:
-				if cmd.kind == cmdStop {
-					return
-				}
 				w.take(cmd)
 			default:
-				goto afterCmds
+				break drain
 			}
 		}
-	afterCmds:
 		now := time.Now()
 		idle := !w.idleAt.IsZero() && !w.idleAt.After(now)
 		changed := w.watch != nil && w.watch.TakeChanged()
@@ -423,8 +432,9 @@ func (w *checkerWorker) take(cmd checkerCmd) {
 	switch cmd.kind {
 	case cmdAsking:
 		if s := w.checking(cmd.id); s != nil {
-			s.reqID = cmd.id
 			s.reqStop = cmd.cancel
+		} else if cmd.cancel != nil {
+			cmd.cancel()
 		}
 	case cmdFinished:
 		w.finished(cmd.id, cmd.units, cmd.fix)
@@ -703,7 +713,7 @@ func (w *checkerWorker) draw() {
 		visible = &r
 	}
 	layout := &w.session.layout
-	if !sameRectPtr(layout.frame, frame) || !sameRangePtr(layout.visible, visible) {
+	if !equalPtr(layout.frame, frame) || !equalPtr(layout.visible, visible) {
 		layout.reset()
 		layout.frame = frame
 		layout.visible = visible
@@ -721,11 +731,8 @@ func (w *checkerWorker) draw() {
 	mistakes := w.session.doc.Mistakes()
 	from, to := 0, len(mistakes)
 	if layout.visible != nil {
-		from = partitionPoint(len(mistakes), func(i int) bool { return mistakes[i].End <= layout.visible.Start })
-		to = partitionPoint(len(mistakes), func(i int) bool { return mistakes[i].Start < layout.visible.End })
-		if to < from {
-			to = from
-		}
+		from = sort.Search(len(mistakes), func(i int) bool { return mistakes[i].End > layout.visible.Start })
+		to = max(sort.Search(len(mistakes), func(i int) bool { return mistakes[i].Start >= layout.visible.End }), from)
 	}
 
 	var lines []native.Line
@@ -794,31 +801,11 @@ func insideFrame(r native.Rect, frame *native.Rect) bool {
 	return frame.Contains(r.X+r.W/2, r.Y+r.H/2)
 }
 
-func sameRectPtr(a, b *native.Rect) bool {
+func equalPtr[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
 	return *a == *b
-}
-
-func sameRangePtr(a, b *diff.Range) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}
-
-func partitionPoint(n int, pred func(int) bool) int {
-	lo, hi := 0, n
-	for lo < hi {
-		mid := (lo + hi) / 2
-		if pred(mid) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return lo
 }
 
 func splitUTF16Words(text []uint16, r diff.Range) []diff.Range {

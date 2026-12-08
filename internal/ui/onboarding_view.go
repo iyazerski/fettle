@@ -16,11 +16,7 @@ func (st *State) onboardingView() {
 
 	lead := func() {
 		if step == StepWelcome {
-			ic := iconSparkle
-			if appinfo.Dev {
-				ic = iconHammer
-			}
-			ui.Icon(ic).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			ui.Icon(appIcon()).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
 		} else {
 			iconBtn(iconBack, t.Back, false, func() { st.OnboardingBack() })
 		}

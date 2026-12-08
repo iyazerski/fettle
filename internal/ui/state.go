@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -115,6 +117,7 @@ const (
 
 type DictationState struct {
 	Kind       DictationKind
+	Ticket     Ticket
 	Stopping   bool
 	StartedAt  time.Time
 	Took       time.Duration
@@ -122,6 +125,7 @@ type DictationState struct {
 	Transcript dictation.Transcript
 	Words      string
 	TimerStop  chan struct{}
+	StopTimer  *time.Timer
 	WriteStop  context.CancelFunc
 }
 
@@ -192,7 +196,10 @@ type State struct {
 	shortcutRecording bool
 	syncingForm       bool
 	quitting          bool
+	winVisible        atomic.Bool
 	refreshMu         sync.Mutex
+	refreshedFrom     string
+	refreshedAuth     *settings.ChatGptAuth
 	onMain            func(func())
 	copyToClipboard   func(string)
 	quitApp           func()
@@ -378,7 +385,7 @@ func (s *State) applyMenuBar() {
 	if s.Tray == nil {
 		tr, err := mygo.NewTray(mygo.TrayOptions{
 			ID:             appinfo.BundleID(),
-			Icon:           trayIconPNG(appinfo.Dev),
+			Icon:           trayIconPNG(),
 			IconIsTemplate: true,
 			ToolTip:        appinfo.Name(),
 		})
@@ -416,19 +423,30 @@ func (s *State) refreshTrayMenu() {
 	s.Tray.SetMenu(m)
 }
 
-func (s *State) registerSavedShortcut() {
+func (s *State) unregisterShortcut() {
 	if s.RegisteredShortcut != "" {
 		mygo.GlobalShortcut.Unregister(s.RegisteredShortcut)
 		s.RegisteredShortcut = ""
 	}
+}
+
+func (s *State) registerSavedShortcut() {
+	s.unregisterShortcut()
+	if strings.TrimSpace(s.Settings.Shortcut) == "" {
+		return
+	}
 	sc, err := ui.ParseKeyShortcut(s.Settings.Shortcut)
-	if err != nil || sc.IsZero() {
+	if err != nil {
+		s.FormError = i18n.Fill(s.T().ShortcutBroken, err.Error())
+		return
+	}
+	if sc.IsZero() {
 		return
 	}
 	acc := sc.Accelerator()
 	if err := mygo.GlobalShortcut.Register(acc, func() { s.Summon() }); err != nil {
 		fmt.Fprintf(os.Stderr, "registering shortcut %s: %v\n", acc, err)
-		s.FormError = fmt.Sprintf("Could not register shortcut %s: %v", sc.String(), err)
+		s.FormError = i18n.Fill(s.T().ShortcutFailed, err.Error())
 		return
 	}
 	s.RegisteredShortcut = acc
@@ -436,10 +454,7 @@ func (s *State) registerSavedShortcut() {
 
 func (s *State) ChangeShortcut(sc ui.KeyShortcut) {
 	if sc.IsZero() {
-		if s.RegisteredShortcut != "" {
-			mygo.GlobalShortcut.Unregister(s.RegisteredShortcut)
-			s.RegisteredShortcut = ""
-		}
+		s.unregisterShortcut()
 		s.Settings.Shortcut = ""
 		s.FormError = ""
 		s.save()
@@ -450,16 +465,15 @@ func (s *State) ChangeShortcut(sc ui.KeyShortcut) {
 	if acc == s.RegisteredShortcut {
 		return
 	}
-	if s.RegisteredShortcut != "" {
-		mygo.GlobalShortcut.Unregister(s.RegisteredShortcut)
-		s.RegisteredShortcut = ""
-	}
+	s.unregisterShortcut()
 	if err := mygo.GlobalShortcut.Register(acc, func() { s.Summon() }); err != nil {
-		s.FormError = fmt.Sprintf("Shortcut %s is already in use (%v)", sc.String(), err)
-		// Restore previous shortcut if possible.
+		// Restore previous shortcut if possible, keeping the error from the rejected one.
 		s.registerSavedShortcut()
+		s.FormError = i18n.Fill(s.T().ShortcutFailed, err.Error())
 		prev, _ := ui.ParseKeyShortcut(s.Settings.Shortcut)
+		s.syncingForm = true
 		s.ShortcutSig.Set(prev)
+		s.syncingForm = false
 		s.bump()
 		return
 	}
@@ -473,9 +487,7 @@ func (s *State) ChangeShortcut(sc ui.KeyShortcut) {
 func (s *State) applyUnderlines() {
 	if s.Settings.UnderlineMistakes && s.Trusted {
 		s.Checker.Start(checkerCallbacks{
-			isVisible: func() bool {
-				return s.Win != nil && s.Win.IsVisible()
-			},
+			isVisible: s.winVisible.Load,
 			proofread: func(c Check) {
 				s.post(func() { s.proofread(c) })
 			},
@@ -557,6 +569,7 @@ func (s *State) Show() {
 			s.Win.SetPosition(int(x), int(y))
 		}
 	}
+	s.winVisible.Store(true)
 	s.Win.Show()
 	if s.OverWord == nil {
 		s.Win.Focus()
@@ -569,6 +582,7 @@ func (s *State) Hide() {
 	s.cancelDictation()
 	s.LangPickerOpen.Set(false)
 	s.StylePickerOpen.Set(false)
+	s.winVisible.Store(false)
 	if s.Win != nil {
 		s.Win.Hide()
 	}
@@ -767,8 +781,7 @@ func (s *State) StartAction(action prompts.Action) {
 		})
 		var st Status
 		if err != nil {
-			var ref llm.RefusalError
-			if errors.As(err, &ref) {
+			if ref, ok := errors.AsType[llm.RefusalError](err); ok {
 				st = Status{Kind: StatusFailed, Err: refusalMsg(t, ref.Kind)}
 			} else if errors.Is(err, context.Canceled) {
 				return
@@ -847,11 +860,17 @@ func (s *State) freshBackend(ctx context.Context, b llm.Backend) (llm.Backend, e
 	}
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
+	if s.refreshedAuth != nil && s.refreshedFrom == b.ChatGPT.Refresh && !llm.ChatGPTExpiring(s.refreshedAuth) {
+		b.ChatGPT = s.refreshedAuth.Clone()
+		return b, nil
+	}
 	oldRefresh := b.ChatGPT.Refresh
 	refreshed, err := llm.ChatGPTRefresh(ctx, s.HTTP, b.ChatGPT)
 	if err != nil {
 		return llm.Backend{}, err
 	}
+	s.refreshedFrom = oldRefresh
+	s.refreshedAuth = refreshed.Clone()
 	b.ChatGPT = refreshed
 	authCopy := refreshed.Clone()
 	s.post(func() {
@@ -901,18 +920,19 @@ func (s *State) Dictate() {
 	case DictationAsking, DictationWriting:
 		return
 	default:
-		s.Dict = DictationState{Kind: DictationAsking}
+		tk := NewTicket()
+		s.Dict = DictationState{Kind: DictationAsking, Ticket: tk}
 		s.Draft.Notice = ""
 		s.bump()
 		s.bumpDict()
 		native.AuthorizeDictation(func(prob native.DictationProblem) {
-			s.post(func() { s.dictationAuthorized(prob) })
+			s.post(func() { s.dictationAuthorized(tk, prob) })
 		})
 	}
 }
 
-func (s *State) dictationAuthorized(prob native.DictationProblem) {
-	if s.Dict.Kind != DictationAsking {
+func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
+	if s.Dict.Kind != DictationAsking || s.Dict.Ticket != tk {
 		return
 	}
 	if prob != native.DictationOK {
@@ -925,6 +945,7 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 	stopCh := make(chan struct{})
 	s.Dict = DictationState{
 		Kind:      DictationListening,
+		Ticket:    tk,
 		StartedAt: time.Now(),
 		Levels:    make([]float32, levelsKept),
 		TimerStop: stopCh,
@@ -932,7 +953,7 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 	prob = native.StartDictation(&native.DictationHandler{
 		OnWords: func(text string, pause bool) {
 			s.post(func() {
-				if s.Dict.Kind != DictationListening {
+				if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
 					return
 				}
 				s.Dict.Words = s.Dict.Transcript.Take(text, pause)
@@ -940,23 +961,20 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 		},
 		OnLevel: func(level float32) {
 			s.post(func() {
-				if s.Dict.Kind != DictationListening {
+				if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
 					return
 				}
-				if len(s.Dict.Levels) >= levelsKept {
-					s.Dict.Levels = append(s.Dict.Levels[1:], level)
-				} else {
-					s.Dict.Levels = append(s.Dict.Levels, level)
-				}
+				copy(s.Dict.Levels, s.Dict.Levels[1:])
+				s.Dict.Levels[len(s.Dict.Levels)-1] = level
 				s.bumpDict()
 			})
 		},
 		OnDone: func() {
-			s.post(func() { s.finishDictation() })
+			s.post(func() { s.finishDictation(tk) })
 		},
 		OnError: func(msg string) {
 			s.post(func() {
-				if s.Dict.Kind != DictationListening {
+				if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
 					return
 				}
 				s.cancelDictation()
@@ -974,15 +992,15 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 		return
 	}
 	go func() {
-		tk := time.NewTicker(250 * time.Millisecond)
-		defer tk.Stop()
+		ticker := time.NewTicker(250 * time.Millisecond)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-stopCh:
 				return
-			case <-tk.C:
+			case <-ticker.C:
 				s.post(func() {
-					if s.Dict.Kind == DictationListening {
+					if s.Dict.Kind == DictationListening && s.Dict.Ticket == tk {
 						s.bumpDict()
 					}
 				})
@@ -993,38 +1011,39 @@ func (s *State) dictationAuthorized(prob native.DictationProblem) {
 	s.bumpDict()
 }
 
+func (s *State) stopDictationTimers() {
+	if s.Dict.TimerStop != nil {
+		close(s.Dict.TimerStop)
+		s.Dict.TimerStop = nil
+	}
+	if s.Dict.StopTimer != nil {
+		s.Dict.StopTimer.Stop()
+		s.Dict.StopTimer = nil
+	}
+}
+
 func (s *State) stopDictation() {
 	if s.Dict.Kind != DictationListening || s.Dict.Stopping {
 		return
 	}
+	tk := s.Dict.Ticket
 	s.Dict.Stopping = true
-	if s.Dict.TimerStop != nil {
-		close(s.Dict.TimerStop)
-		s.Dict.TimerStop = nil
-	}
+	s.stopDictationTimers()
 	s.Dict.Took = time.Since(s.Dict.StartedAt)
+	// Fallback timeout in case SFSpeechRecognizer never emits isFinal.
+	s.Dict.StopTimer = time.AfterFunc(1500*time.Millisecond, func() {
+		s.post(func() { s.finishDictation(tk) })
+	})
 	s.bump()
 	s.bumpDict()
 	native.StopDictation()
-	// Fallback timeout in case SFSpeechRecognizer never emits isFinal.
-	go func() {
-		time.Sleep(1500 * time.Millisecond)
-		s.post(func() {
-			if s.Dict.Kind == DictationListening {
-				s.finishDictation()
-			}
-		})
-	}()
 }
 
-func (s *State) finishDictation() {
-	if s.Dict.Kind != DictationListening {
+func (s *State) finishDictation(tk Ticket) {
+	if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
 		return
 	}
-	if s.Dict.TimerStop != nil {
-		close(s.Dict.TimerStop)
-		s.Dict.TimerStop = nil
-	}
+	s.stopDictationTimers()
 	took := s.Dict.Took
 	if took == 0 {
 		took = time.Since(s.Dict.StartedAt)
@@ -1045,6 +1064,7 @@ func (s *State) finishDictation() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.Dict = DictationState{
 		Kind:      DictationWriting,
+		Ticket:    tk,
 		Took:      took,
 		Levels:    levels,
 		WriteStop: cancel,
@@ -1067,7 +1087,7 @@ func (s *State) finishDictation() {
 			finalText = words
 		}
 		s.post(func() {
-			if s.Dict.Kind != DictationWriting {
+			if s.Dict.Kind != DictationWriting || s.Dict.Ticket != tk {
 				return
 			}
 			s.appendDictated(finalText)
@@ -1085,10 +1105,7 @@ func (s *State) appendDictated(text string) {
 }
 
 func (s *State) cancelDictation() {
-	if s.Dict.TimerStop != nil {
-		close(s.Dict.TimerStop)
-		s.Dict.TimerStop = nil
-	}
+	s.stopDictationTimers()
 	if s.Dict.WriteStop != nil {
 		s.Dict.WriteStop()
 		s.Dict.WriteStop = nil
@@ -1450,7 +1467,7 @@ func (s *State) CheckUpdate() {
 		s.post(func() {
 			switch {
 			case err != nil:
-				s.Update = UpdateState{Kind: UpdateFailed, Err: err.Error()}
+				s.Update = UpdateState{Kind: UpdateFailed, Err: i18n.Fill(s.T().CheckFailed, err.Error())}
 			case ok:
 				s.Update = UpdateState{Kind: UpdateAvailable, Version: ver}
 			default:
@@ -1474,12 +1491,12 @@ func (s *State) InstallUpdate() {
 		appPath, err := update.Install(ctx, s.HTTP, ver, native.ExchangePaths)
 		s.post(func() {
 			if err != nil {
-				s.Update = UpdateState{Kind: UpdateFailed, Err: err.Error()}
+				s.Update = UpdateState{Kind: UpdateFailed, Err: i18n.Fill(s.T().UpdateFailed, err.Error())}
 				s.bump()
 				return
 			}
 			if err := update.Relaunch(appPath); err != nil {
-				s.Update = UpdateState{Kind: UpdateFailed, Err: err.Error()}
+				s.Update = UpdateState{Kind: UpdateFailed, Err: i18n.Fill(s.T().UpdateFailed, err.Error())}
 				s.bump()
 				return
 			}
@@ -1503,31 +1520,22 @@ func (s *State) report(msg string) {
 
 func (s *State) Quitting() {
 	s.quitting = true
-	if err := s.Saver.Flush(); err != nil {
-		fmt.Fprintf(os.Stderr, "saving the settings: %v\n", err)
-	}
+	s.Draft.Cancel()
+	s.cancelModels()
+	s.CancelSignIn()
 	s.cancelDictation()
 	s.Checker.Quit()
-	if s.RegisteredShortcut != "" {
-		mygo.GlobalShortcut.Unregister(s.RegisteredShortcut)
+	s.unregisterShortcut()
+	if err := s.Saver.Flush(); err != nil {
+		fmt.Fprintf(os.Stderr, "saving the settings: %v\n", err)
 	}
 	native.KeepPasteboard()
 }
 
 func providerIndex(p settings.Provider) int {
-	for i, cand := range settings.AllProviders {
-		if cand == p {
-			return i
-		}
-	}
-	return 0
+	return max(slices.Index(settings.AllProviders[:], p), 0)
 }
 
 func appearanceIndex(a settings.Appearance) int {
-	for i, cand := range settings.AllAppearances {
-		if cand == a {
-			return i
-		}
-	}
-	return 0
+	return max(slices.Index(settings.AllAppearances[:], a), 0)
 }

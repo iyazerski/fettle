@@ -122,7 +122,6 @@ var stringsFR = Strings{
 	NoModels:            "Aucun modèle trouvé.",
 	ListModelsFailed:    "Impossible de lister les modèles\u00a0: {}",
 	ShortcutBroken:      "Le raccourci enregistré n'est pas valide\u00a0: {}",
-	ShortcutTaken:       "{} utilise déjà ce raccourci. Choisissez-en un autre ci-dessous.",
 	ShortcutFailed:      "Impossible d'utiliser le raccourci\u00a0: {}. Choisissez-en un autre ci-dessous.",
 	CheckFailed:         "Impossible de rechercher des mises à jour\u00a0: {}",
 	UpdateFailed:        "Impossible de mettre à jour\u00a0: {}",

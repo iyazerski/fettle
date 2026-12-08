@@ -39,6 +39,9 @@ func Enable() error {
 	if err != nil {
 		return fmt.Errorf("finding Fettle's executable: %w", err)
 	}
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
 	var args []string
 	if app, ok := BundleOf(exe); ok {
 		args = []string{"/usr/bin/open", "-g", "-a", app, "--args", "--background"}

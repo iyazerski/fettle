@@ -2,6 +2,7 @@ package llm
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -153,11 +154,7 @@ func streamChatGPT(ctx context.Context, client *http.Client, auth *settings.Chat
 	req.Header.Set("Accept", "text/event-stream")
 	req.Header.Set("User-Agent", userAgent())
 
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	resp, err = checkResponse(resp)
+	resp, err := doChecked(client, req)
 	if err != nil {
 		return err
 	}
@@ -178,16 +175,10 @@ func streamChatGPT(ctx context.Context, client *http.Client, auth *settings.Chat
 		case "response.completed", "response.done":
 			return sseDone, nil
 		case "response.incomplete":
-			reason := lookupString(ev, "response", "incomplete_details", "reason")
-			if reason == "" {
-				reason = "unknown"
-			}
+			reason := cmp.Or(lookupString(ev, "response", "incomplete_details", "reason"), "unknown")
 			return sseMore, fmt.Errorf("the answer was cut off (%s)", reason)
 		case "response.failed", "error":
-			msg := lookupString(ev, "response", "error", "message")
-			if msg == "" {
-				msg = lookupString(ev, "message")
-			}
+			msg := cmp.Or(lookupString(ev, "response", "error", "message"), lookupString(ev, "message"))
 			if msg == "" {
 				msg = extractErrorMessage(data)
 			}
@@ -208,11 +199,7 @@ func chatGPTModels(ctx context.Context, client *http.Client, auth *settings.Chat
 	req.Header.Set("originator", "fettle")
 	req.Header.Set("User-Agent", userAgent())
 
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	resp, err = checkResponse(resp)
+	resp, err := doChecked(client, req)
 	if err != nil {
 		return nil, err
 	}
@@ -285,11 +272,7 @@ func exchangeToken(ctx context.Context, client *http.Client, form url.Values) (o
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("User-Agent", userAgent())
-	resp, err := client.Do(req)
-	if err != nil {
-		return oauthTokens{}, err
-	}
-	resp, err = checkResponse(resp)
+	resp, err := doChecked(client, req)
 	if err != nil {
 		return oauthTokens{}, err
 	}
@@ -319,13 +302,7 @@ func waitForOAuthCallback(ctx context.Context, ln net.Listener, expectedState st
 		case q.Get("code") != "" && q.Get("error") == "":
 			res.code = q.Get("code")
 		default:
-			reason := q.Get("error_description")
-			if reason == "" {
-				reason = q.Get("error")
-			}
-			if reason == "" {
-				reason = "no code"
-			}
+			reason := cmp.Or(q.Get("error_description"), q.Get("error"), "no code")
 			res.err = fmt.Errorf("the sign-in failed: %s", reason)
 		}
 		page := "Signed in to Fettle. You can close this tab."
@@ -340,12 +317,19 @@ func waitForOAuthCallback(ctx context.Context, ln net.Listener, expectedState st
 		}
 	})
 
-	srv := &http.Server{Handler: mux}
-	go func() { _ = srv.Serve(ln) }()
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	serveDone := make(chan struct{})
+	go func() {
+		defer close(serveDone)
+		_ = srv.Serve(ln)
+	}()
 	defer func() {
 		shutCtx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 		defer cancel()
-		_ = srv.Shutdown(shutCtx)
+		if srv.Shutdown(shutCtx) != nil {
+			_ = srv.Close()
+		}
+		<-serveDone
 	}()
 
 	select {
