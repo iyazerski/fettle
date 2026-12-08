@@ -781,8 +781,7 @@ func (s *State) StartAction(action prompts.Action) {
 		})
 		var st Status
 		if err != nil {
-			var ref llm.RefusalError
-			if errors.As(err, &ref) {
+			if ref, ok := errors.AsType[llm.RefusalError](err); ok {
 				st = Status{Kind: StatusFailed, Err: refusalMsg(t, ref.Kind)}
 			} else if errors.Is(err, context.Canceled) {
 				return

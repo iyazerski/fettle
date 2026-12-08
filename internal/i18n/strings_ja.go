@@ -122,7 +122,6 @@ var stringsJA = Strings{
 	NoModels:            "モデルが見つかりません。",
 	ListModelsFailed:    "モデル一覧を取得できませんでした：{}",
 	ShortcutBroken:      "保存されたショートカットが無効です：{}",
-	ShortcutTaken:       "{} がこのショートカットを使用中です。下で別のものを選んでください。",
 	ShortcutFailed:      "ショートカットを使用できませんでした：{}。下で別のものを選んでください。",
 	CheckFailed:         "アップデートを確認できませんでした：{}",
 	UpdateFailed:        "アップデートできませんでした：{}",

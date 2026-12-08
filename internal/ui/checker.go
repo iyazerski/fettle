@@ -382,10 +382,7 @@ func (w *checkerWorker) run() {
 		if !w.idleAt.IsZero() && w.idleAt.Before(due) {
 			due = w.idleAt
 		}
-		wait := time.Until(due)
-		if wait < 0 {
-			wait = 0
-		}
+		wait := max(time.Until(due), 0)
 		native.AXWait(wait)
 
 	drain:
@@ -735,10 +732,7 @@ func (w *checkerWorker) draw() {
 	from, to := 0, len(mistakes)
 	if layout.visible != nil {
 		from = sort.Search(len(mistakes), func(i int) bool { return mistakes[i].End > layout.visible.Start })
-		to = sort.Search(len(mistakes), func(i int) bool { return mistakes[i].Start >= layout.visible.End })
-		if to < from {
-			to = from
-		}
+		to = max(sort.Search(len(mistakes), func(i int) bool { return mistakes[i].Start >= layout.visible.End }), from)
 	}
 
 	var lines []native.Line

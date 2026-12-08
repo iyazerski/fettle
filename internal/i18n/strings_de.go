@@ -122,7 +122,6 @@ var stringsDE = Strings{
 	NoModels:            "Keine Modelle gefunden.",
 	ListModelsFailed:    "Modelle konnten nicht geladen werden: {}",
 	ShortcutBroken:      "Der gesicherte Kurzbefehl ist ungültig: {}",
-	ShortcutTaken:       "{} verwendet diesen Kurzbefehl bereits. Wähle unten einen anderen.",
 	ShortcutFailed:      "Kurzbefehl konnte nicht verwendet werden: {}. Wähle unten einen anderen.",
 	CheckFailed:         "Suche nach Updates fehlgeschlagen: {}",
 	UpdateFailed:        "Update fehlgeschlagen: {}",

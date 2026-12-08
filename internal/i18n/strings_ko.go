@@ -122,7 +122,6 @@ var stringsKO = Strings{
 	NoModels:            "모델을 찾을 수 없습니다.",
 	ListModelsFailed:    "모델 목록을 가져오지 못했습니다: {}",
 	ShortcutBroken:      "저장된 단축키가 올바르지 않습니다: {}",
-	ShortcutTaken:       "{}에서 이미 이 단축키를 사용 중입니다. 아래에서 다른 단축키를 선택하세요.",
 	ShortcutFailed:      "단축키를 사용할 수 없습니다: {}. 아래에서 다른 단축키를 선택하세요.",
 	CheckFailed:         "업데이트를 확인하지 못했습니다: {}",
 	UpdateFailed:        "업데이트하지 못했습니다: {}",

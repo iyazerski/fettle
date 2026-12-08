@@ -122,7 +122,6 @@ var stringsES = Strings{
 	NoModels:            "No se encontraron modelos.",
 	ListModelsFailed:    "No se pudieron cargar los modelos: {}",
 	ShortcutBroken:      "El atajo guardado no es válido: {}",
-	ShortcutTaken:       "{} ya usa este atajo. Elige otro abajo.",
 	ShortcutFailed:      "No se pudo usar el atajo: {}. Elige otro abajo.",
 	CheckFailed:         "No se pudo buscar actualizaciones: {}",
 	UpdateFailed:        "No se pudo actualizar: {}",

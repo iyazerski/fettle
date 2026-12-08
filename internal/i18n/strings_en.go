@@ -122,7 +122,6 @@ var stringsEN = Strings{
 	NoModels:            "No models found.",
 	ListModelsFailed:    "Couldn't list the models: {}",
 	ShortcutBroken:      "The saved shortcut is broken: {}",
-	ShortcutTaken:       "{} already uses the shortcut. Pick another below.",
 	ShortcutFailed:      "Couldn't use the shortcut: {}. Pick another below.",
 	CheckFailed:         "Couldn't check for updates: {}",
 	UpdateFailed:        "Couldn't update: {}",

@@ -122,7 +122,6 @@ var stringsAR = Strings{
 	NoModels:            "لم يتم العثور على نماذج.",
 	ListModelsFailed:    "تعذّر جلب قائمة النماذج: {}",
 	ShortcutBroken:      "الاختصار المحفوظ غير صالح: {}",
-	ShortcutTaken:       "يستخدم {} هذا الاختصار بالفعل. اختر اختصارًا آخر أدناه.",
 	ShortcutFailed:      "تعذّر استخدام الاختصار: {}. اختر اختصارًا آخر أدناه.",
 	CheckFailed:         "تعذّر التحقق من التحديثات: {}",
 	UpdateFailed:        "تعذّر التحديث: {}",

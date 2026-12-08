@@ -122,7 +122,6 @@ var stringsPT = Strings{
 	NoModels:            "Nenhum modelo encontrado.",
 	ListModelsFailed:    "Não foi possível listar os modelos: {}",
 	ShortcutBroken:      "O atalho salvo é inválido: {}",
-	ShortcutTaken:       "{} já usa este atalho. Escolha outro abaixo.",
 	ShortcutFailed:      "Não foi possível usar o atalho: {}. Escolha outro abaixo.",
 	CheckFailed:         "Não foi possível buscar atualizações: {}",
 	UpdateFailed:        "Não foi possível atualizar: {}",

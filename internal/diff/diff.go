@@ -527,7 +527,7 @@ func myers[T comparable](a, b []T, deadline time.Time) []diffOp[T] {
 func backtrack[T comparable](a, b []T, trace [][]int) []diffOp[T] {
 	x, y := len(a), len(b)
 	var rev []diffOp[T]
-	for d := len(trace) - 1; d >= 0; d-- {
+	for d := range slices.Backward(trace) {
 		k := x - y
 		var prevK int
 		if d == 0 {

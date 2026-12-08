@@ -122,7 +122,6 @@ var stringsPL = Strings{
 	NoModels:            "Nie znaleziono modeli.",
 	ListModelsFailed:    "Nie udało się pobrać listy modeli: {}",
 	ShortcutBroken:      "Zapisany skrót jest nieprawidłowy: {}",
-	ShortcutTaken:       "{} już używa tego skrótu. Wybierz inny poniżej.",
 	ShortcutFailed:      "Nie udało się użyć skrótu: {}. Wybierz inny poniżej.",
 	CheckFailed:         "Nie udało się sprawdzić aktualizacji: {}",
 	UpdateFailed:        "Nie udało się zaktualizować: {}",

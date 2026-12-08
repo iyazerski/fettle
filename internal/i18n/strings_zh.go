@@ -122,7 +122,6 @@ var stringsZH = Strings{
 	NoModels:            "未找到模型。",
 	ListModelsFailed:    "无法获取模型列表：{}",
 	ShortcutBroken:      "已保存的快捷键无效：{}",
-	ShortcutTaken:       "{} 已在使用此快捷键。请在下方另选一个。",
 	ShortcutFailed:      "无法使用此快捷键：{}。请在下方另选一个。",
 	CheckFailed:         "无法检查更新：{}",
 	UpdateFailed:        "无法更新：{}",

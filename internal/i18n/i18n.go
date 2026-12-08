@@ -282,7 +282,6 @@ type Strings struct {
 	NoModels            string
 	ListModelsFailed    string
 	ShortcutBroken      string
-	ShortcutTaken       string
 	ShortcutFailed      string
 	CheckFailed         string
 	UpdateFailed        string
