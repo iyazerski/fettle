@@ -1,6 +1,7 @@
 package llm
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -124,15 +125,14 @@ func BackendWithModel(s settings.Settings, onDevice OnDeviceDriver) (Backend, st
 // NewHTTPClient builds a client with connect/header timeouts but no overall Timeout
 // (per-request contexts bound streaming answers).
 func NewHTTPClient() *http.Client {
-	transport := &http.Transport{
-		DialContext: (&net.Dialer{
-			Timeout:   10 * time.Second,
-			KeepAlive: 30 * time.Second,
-		}).DialContext,
-		TLSHandshakeTimeout:   10 * time.Second,
-		ResponseHeaderTimeout: 120 * time.Second,
-		MaxIdleConnsPerHost:   8,
-	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DialContext = (&net.Dialer{
+		Timeout:   10 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}).DialContext
+	transport.TLSHandshakeTimeout = 10 * time.Second
+	transport.ResponseHeaderTimeout = 120 * time.Second
+	transport.MaxIdleConnsPerHost = 8
 	return &http.Client{Transport: transport}
 }
 
@@ -211,7 +211,11 @@ func rejectsEffort(err error) bool {
 		strings.Contains(strings.ToLower(r.message), "reasoning")
 }
 
-func checkResponse(resp *http.Response) (*http.Response, error) {
+func doChecked(client *http.Client, req *http.Request) (*http.Response, error) {
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return resp, nil
 	}
@@ -231,19 +235,13 @@ func checkResponse(resp *http.Response) (*http.Response, error) {
 func extractErrorMessage(body string) string {
 	var obj map[string]any
 	if err := json.Unmarshal([]byte(body), &obj); err == nil && obj != nil {
-		if msg := lookupString(obj, "error", "message"); msg != "" {
-			return truncateRunes(msg, 300)
-		}
-		if msg := lookupString(obj, "error"); msg != "" {
-			return truncateRunes(msg, 300)
-		}
-		if msg := lookupString(obj, "detail", "message"); msg != "" {
-			return truncateRunes(msg, 300)
-		}
-		if msg := lookupString(obj, "detail"); msg != "" {
-			return truncateRunes(msg, 300)
-		}
-		if msg := lookupString(obj, "message"); msg != "" {
+		if msg := cmp.Or(
+			lookupString(obj, "error", "message"),
+			lookupString(obj, "error"),
+			lookupString(obj, "detail", "message"),
+			lookupString(obj, "detail"),
+			lookupString(obj, "message"),
+		); msg != "" {
 			return truncateRunes(msg, 300)
 		}
 	}
@@ -268,9 +266,12 @@ func lookupString(m map[string]any, keys ...string) string {
 }
 
 func truncateRunes(s string, maxRunes int) string {
-	r := []rune(s)
-	if len(r) <= maxRunes {
-		return s
+	n := 0
+	for i := range s {
+		if n == maxRunes {
+			return s[:i]
+		}
+		n++
 	}
-	return string(r[:maxRunes])
+	return s
 }

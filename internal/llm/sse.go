@@ -45,10 +45,8 @@ func readSSE(r io.Reader, onEvent func(data string) (sseFlow, error)) error {
 		if strings.HasPrefix(line, ":") {
 			continue
 		}
-		field, val, hasColon := strings.Cut(line, ":")
-		if hasColon && strings.HasPrefix(val, " ") {
-			val = val[1:]
-		}
+		field, val, _ := strings.Cut(line, ":")
+		val = strings.TrimPrefix(val, " ")
 		if field == "data" {
 			dataLines = append(dataLines, val)
 		}
