@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -76,12 +77,7 @@ func isNewer(candidate, current string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	for i := range 3 {
-		if c[i] != cur[i] {
-			return c[i] > cur[i], nil
-		}
-	}
-	return false, nil
+	return slices.Compare(c[:], cur[:]) > 0, nil
 }
 
 func parseSemver(v string) ([3]int, error) {
@@ -128,7 +124,7 @@ func Install(ctx context.Context, client *http.Client, version string, exchange 
 	}
 	digest := sha256.Sum256(zipData)
 	actual := hex.EncodeToString(digest[:])
-	if actual != expected {
+	if !strings.EqualFold(actual, expected) {
 		return "", errors.New("the download is damaged: its checksum doesn't match")
 	}
 	if err := swapApp(appPath, zipData, exchange); err != nil {
@@ -212,7 +208,10 @@ func swapApp(appPath string, zipData []byte, exchange ExchangeFunc) error {
 func runCmd(name string, args ...string) error {
 	out, err := exec.Command(name, args...).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%s failed: %s", name, strings.TrimSpace(string(out)))
+		if msg := strings.TrimSpace(string(out)); msg != "" {
+			return fmt.Errorf("%s failed: %s", name, msg)
+		}
+		return fmt.Errorf("%s failed: %w", name, err)
 	}
 	return nil
 }
