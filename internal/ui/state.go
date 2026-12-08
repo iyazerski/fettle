@@ -385,7 +385,7 @@ func (s *State) applyMenuBar() {
 	if s.Tray == nil {
 		tr, err := mygo.NewTray(mygo.TrayOptions{
 			ID:             appinfo.BundleID(),
-			Icon:           trayIconPNG(appinfo.Dev),
+			Icon:           trayIconPNG(),
 			IconIsTemplate: true,
 			ToolTip:        appinfo.Name(),
 		})
