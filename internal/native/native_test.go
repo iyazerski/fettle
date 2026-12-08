@@ -114,3 +114,29 @@ func TestExchangePathsSwapsFiles(t *testing.T) {
 		t.Fatalf("after swap: a=%q b=%q", ga, gb)
 	}
 }
+
+func TestOverWordKeepsPanelAboveWordWhenGrowing(t *testing.T) {
+	if err := Init(); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	word := Rect{X: 300, Y: 700, W: 80, H: 20}
+	const gap = 6.0
+
+	_, ySmall, ok := OverWord(word, 560, 220, gap)
+	if !ok {
+		t.Skip("no display available")
+	}
+	_, yTall, ok := OverWord(word, 560, 420, gap)
+	if !ok {
+		t.Fatal("OverWord failed for taller panel")
+	}
+	if ySmall+220 > word.Y-gap {
+		t.Fatalf("small panel bottom %.1f overlaps word top %.1f (gap %.1f)", ySmall+220, word.Y, gap)
+	}
+	if yTall+420 > word.Y-gap {
+		t.Fatalf("tall panel bottom %.1f overlaps word top %.1f (gap %.1f)", yTall+420, word.Y, gap)
+	}
+	if yTall >= ySmall {
+		t.Fatalf("expected taller panel to shift up: ySmall=%.1f yTall=%.1f", ySmall, yTall)
+	}
+}
