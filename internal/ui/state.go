@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -195,6 +196,7 @@ type State struct {
 	shortcutRecording bool
 	syncingForm       bool
 	quitting          bool
+	winVisible        atomic.Bool
 	refreshMu         sync.Mutex
 	refreshedFrom     string
 	refreshedAuth     *settings.ChatGptAuth
@@ -485,9 +487,7 @@ func (s *State) ChangeShortcut(sc ui.KeyShortcut) {
 func (s *State) applyUnderlines() {
 	if s.Settings.UnderlineMistakes && s.Trusted {
 		s.Checker.Start(checkerCallbacks{
-			isVisible: func() bool {
-				return s.Win != nil && s.Win.IsVisible()
-			},
+			isVisible: s.winVisible.Load,
 			proofread: func(c Check) {
 				s.post(func() { s.proofread(c) })
 			},
@@ -569,6 +569,7 @@ func (s *State) Show() {
 			s.Win.SetPosition(int(x), int(y))
 		}
 	}
+	s.winVisible.Store(true)
 	s.Win.Show()
 	if s.OverWord == nil {
 		s.Win.Focus()
@@ -581,6 +582,7 @@ func (s *State) Hide() {
 	s.cancelDictation()
 	s.LangPickerOpen.Set(false)
 	s.StylePickerOpen.Set(false)
+	s.winVisible.Store(false)
 	if s.Win != nil {
 		s.Win.Hide()
 	}

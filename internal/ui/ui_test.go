@@ -13,20 +13,13 @@ import (
 )
 
 type fakeOnDevice struct {
-	avail  llm.Availability
-	reply  string
-	deltas []string
+	avail llm.Availability
+	reply string
 }
 
 func (f fakeOnDevice) Availability() llm.Availability { return f.avail }
 
 func (f fakeOnDevice) Stream(_ context.Context, _, _ string, onDelta func(string)) error {
-	if len(f.deltas) > 0 {
-		for _, d := range f.deltas {
-			onDelta(d)
-		}
-		return nil
-	}
 	if f.reply != "" {
 		onDelta(f.reply)
 	}
