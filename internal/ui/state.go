@@ -117,6 +117,7 @@ type State struct {
 	shortcutRecording bool
 	syncingForm       bool
 	quitting          bool
+	placing           int
 	winVisible        atomic.Bool
 	refreshMu         sync.Mutex
 	refreshedFrom     string
@@ -252,8 +253,12 @@ func (s *State) CreateWindow() *mygo.Window {
 	w.OnBlur(func() {
 		s.Blurred()
 	})
+	// Programmatic SetPosition/SetContentSize/SetContentBounds also fire
+	// windowDidMove: on macOS; only a user drag should detach from the word.
 	w.OnMove(func() {
-		s.OverWord = nil
+		if s.placing == 0 {
+			s.OverWord = nil
+		}
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
 		if s.quitting {
@@ -267,6 +272,12 @@ func (s *State) CreateWindow() *mygo.Window {
 	return w
 }
 
+func (s *State) place(fn func()) {
+	s.placing++
+	defer func() { s.placing-- }()
+	fn()
+}
+
 func (s *State) resizeToContent(h int) {
 	if s.Win == nil {
 		return
@@ -276,12 +287,20 @@ func (s *State) resizeToContent(h int) {
 		return
 	}
 	s.LastHeight = clamped
-	s.Win.SetContentSize(panelWidth, clamped)
-	if s.OverWord != nil && s.Win.IsVisible() {
-		if x, y, ok := native.OverWord(*s.OverWord, panelWidth, float64(clamped), wordGap); ok {
-			s.Win.SetPosition(int(x), int(y))
+	s.place(func() {
+		if s.OverWord != nil {
+			if x, y, ok := native.OverWord(*s.OverWord, panelWidth, float64(clamped), wordGap); ok {
+				s.Win.SetContentBounds(mygo.Rectangle{
+					X:      int(x),
+					Y:      int(y),
+					Width:  panelWidth,
+					Height: clamped,
+				})
+				return
+			}
 		}
-	}
+		s.Win.SetContentSize(panelWidth, clamped)
+	})
 }
 
 func (s *State) applyAppearance() {
@@ -474,27 +493,29 @@ func (s *State) Show() {
 	if s.Win == nil {
 		s.CreateWindow()
 	}
-	if !s.Win.IsVisible() {
-		var x, y float64
-		var ok bool
-		if s.OverWord != nil {
-			h := s.LastHeight
-			if h == 0 {
-				h = 220
+	s.place(func() {
+		if !s.Win.IsVisible() {
+			var x, y float64
+			var ok bool
+			if s.OverWord != nil {
+				h := s.LastHeight
+				if h == 0 {
+					h = 220
+				}
+				x, y, ok = native.OverWord(*s.OverWord, panelWidth, float64(h), wordGap)
+			} else {
+				x, y, ok = native.TopCenterUnderPointer(panelWidth, topMargin)
 			}
-			x, y, ok = native.OverWord(*s.OverWord, panelWidth, float64(h), wordGap)
-		} else {
-			x, y, ok = native.TopCenterUnderPointer(panelWidth, topMargin)
+			if ok {
+				s.Win.SetPosition(int(x), int(y))
+			}
 		}
-		if ok {
-			s.Win.SetPosition(int(x), int(y))
+		s.winVisible.Store(true)
+		s.Win.Show()
+		if s.OverWord == nil {
+			s.Win.Focus()
 		}
-	}
-	s.winVisible.Store(true)
-	s.Win.Show()
-	if s.OverWord == nil {
-		s.Win.Focus()
-	}
+	})
 }
 
 func (s *State) Hide() {

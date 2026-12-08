@@ -73,13 +73,14 @@ public func fettle_over_word(
     guard let primary = screens.first else { return 0 }
     let primaryH = primary.frame.size.height
     let middle = wx + ww / 2.0
-    guard let screen = screenAt(screens, x: middle, y: primaryH - wy) else { return 0 }
+    guard let screen = screenAt(screens, x: middle, y: primaryH - (wy + wh / 2.0)) else { return 0 }
     let area = screen.visibleFrame
     let x = min(max(middle - width / 2.0, area.origin.x), area.origin.x + area.size.width - width)
     let areaTop = primaryH - (area.origin.y + area.size.height)
     let areaBottom = primaryH - area.origin.y
     let above = wy - gap - height
-    let y = (above >= areaTop) ? above : min(wy + wh + gap, areaBottom - height)
+    let preferred = (above >= areaTop) ? above : (wy + wh + gap)
+    let y = max(areaTop, min(preferred, areaBottom - height))
     outX.pointee = x.rounded()
     outY.pointee = y.rounded()
     return 1
