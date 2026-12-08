@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -40,19 +41,29 @@ type CharEdit struct {
 // Words diffs old and new at word boundaries and groups changes separated only
 // by whitespace into a single phrase replacement.
 func Words(oldText, newText string) []Piece {
+	if oldText == newText {
+		if oldText == "" {
+			return nil
+		}
+		return []Piece{{Kind: Same, Text: oldText}}
+	}
 	oldToks := splitWordBounds(oldText)
 	newToks := splitWordBounds(newText)
 	ops := diffSlices(oldToks, newToks, diffTimeout)
 
 	var out []Piece
 	for i := 0; i < len(ops); {
-		op := ops[i]
-		if op.tag == tagEqual {
-			push(&out, Same, op.value)
-			i++
+		if ops[i].tag == tagEqual {
+			var same strings.Builder
+			for i < len(ops) && ops[i].tag == tagEqual {
+				same.WriteString(ops[i].value)
+				i++
+			}
+			push(&out, Same, same.String())
 			continue
 		}
 		var removed, added strings.Builder
+	bridge:
 		for i < len(ops) {
 			cur := ops[i]
 			bridges := cur.tag == tagEqual &&
@@ -67,11 +78,10 @@ func Words(oldText, newText string) []Piece {
 				removed.WriteString(cur.value)
 				added.WriteString(cur.value)
 			default:
-				goto flush
+				break bridge
 			}
 			i++
 		}
-	flush:
 		push(&out, Removed, removed.String())
 		push(&out, Added, added.String())
 	}
@@ -118,9 +128,8 @@ func Numbered(pieces []Piece) []NumberedPiece {
 
 // Keep settles change group n to side (Removed or Added) and merges adjacent Same pieces.
 func Keep(pieces []Piece, n int, side Kind) []Piece {
-	numbered := Numbered(pieces)
 	out := make([]Piece, 0, len(pieces))
-	for _, item := range numbered {
+	for _, item := range Numbered(pieces) {
 		p := item.Piece
 		if item.Change == n {
 			if p.Kind != side {
@@ -128,11 +137,7 @@ func Keep(pieces []Piece, n int, side Kind) []Piece {
 			}
 			p.Kind = Same
 		}
-		if len(out) > 0 && out[len(out)-1].Kind == p.Kind {
-			out[len(out)-1].Text += p.Text
-		} else {
-			out = append(out, p)
-		}
+		push(&out, p.Kind, p.Text)
 	}
 	return out
 }
@@ -190,7 +195,9 @@ func Marks(pieces []Piece) []Range {
 	var old []uint16
 	for _, p := range pieces {
 		if p.Kind != Added {
-			old = append(old, utf16.Encode([]rune(p.Text))...)
+			for _, r := range p.Text {
+				old = utf16.AppendRune(old, r)
+			}
 		}
 	}
 	isWord := func(u uint16) bool {
@@ -211,11 +218,9 @@ func Marks(pieces []Piece) []Range {
 		case p.Kind == Same:
 			at += uLen
 		case p.Kind == Removed:
-			trimmed := strings.TrimSpace(p.Text)
-			if trimmed != "" {
-				leadTrimmed := strings.TrimLeftFunc(p.Text, unicode.IsSpace)
-				leadSpace := p.Text[:len(p.Text)-len(leadTrimmed)]
-				start := at + utf16Len(leadSpace)
+			leadTrimmed := strings.TrimLeftFunc(p.Text, unicode.IsSpace)
+			if trimmed := strings.TrimRightFunc(leadTrimmed, unicode.IsSpace); trimmed != "" {
+				start := at + utf16Len(p.Text[:len(p.Text)-len(leadTrimmed)])
 				marks = append(marks, Range{Start: start, End: start + utf16Len(trimmed)})
 			}
 			at += uLen
@@ -251,10 +256,7 @@ func Marks(pieces []Piece) []Range {
 	}
 
 	slices.SortFunc(marks, func(a, b Range) int {
-		if a.Start != b.Start {
-			return a.Start - b.Start
-		}
-		return a.End - b.End
+		return cmp.Or(cmp.Compare(a.Start, b.Start), cmp.Compare(a.End, b.End))
 	})
 	if len(marks) <= 1 {
 		return marks
@@ -285,13 +287,19 @@ func utf16Len(s string) int {
 	return n
 }
 
-// DiffRunes computes equal-op alignments between two strings by rune, used by rich text alignment.
 type EqualAlign struct {
 	Old      Range
 	NewStart int
 }
 
+// AlignRunes returns equal rune spans between oldText and newText.
 func AlignRunes(oldText, newText string, timeout time.Duration) []EqualAlign {
+	if oldText == newText {
+		if n := utf8.RuneCountInString(oldText); n > 0 {
+			return []EqualAlign{{Old: Range{Start: 0, End: n}, NewStart: 0}}
+		}
+		return nil
+	}
 	oldRunes := []rune(oldText)
 	newRunes := []rune(newText)
 	ops := diffSlices(oldRunes, newRunes, timeout)

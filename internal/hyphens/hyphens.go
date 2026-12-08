@@ -3,17 +3,16 @@ package hyphens
 
 import "strings"
 
-var dashes = [2]rune{'—', '–'}
-
 // Restore replaces em/en-dashes in text that original lacks with spaced hyphens,
 // or bare hyphens between ASCII digits (as in ranges like 10-20).
 func Restore(original, text string) string {
-	missing := [2]bool{
-		!strings.ContainsRune(original, dashes[0]),
-		!strings.ContainsRune(original, dashes[1]),
+	missingEm := !strings.ContainsRune(original, '—')
+	missingEn := !strings.ContainsRune(original, '–')
+	if !missingEm && !missingEn {
+		return text
 	}
 	isDash := func(r rune) bool {
-		return (missing[0] && r == dashes[0]) || (missing[1] && r == dashes[1])
+		return (missingEm && r == '—') || (missingEn && r == '–')
 	}
 	if !strings.ContainsFunc(text, isDash) {
 		return text

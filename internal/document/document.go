@@ -3,6 +3,7 @@ package document
 
 import (
 	"slices"
+	"sort"
 	"unicode"
 	"unicode/utf16"
 
@@ -35,10 +36,8 @@ func New(text []uint16, known func(paragraph []uint16) []Range) *Document {
 	var mistakes []Range
 	for start := 0; start < len(text); {
 		span := Paragraph(text, start)
-		if found := known(text[span.Start:span.End]); len(found) > 0 {
-			for _, m := range found {
-				mistakes = append(mistakes, Range{Start: m.Start + start, End: m.End + start})
-			}
+		for _, m := range known(text[span.Start:span.End]) {
+			mistakes = append(mistakes, Range{Start: m.Start + span.Start, End: m.End + span.Start})
 		}
 		start = span.End + 1
 	}
@@ -127,7 +126,7 @@ func (d *Document) Next(id uint64) (Request, bool) {
 	return Request{}, false
 }
 
-// Finish records mistakes for the running check; found == nil signals failure (keeps old marks).
+// Finish records mistakes for the running check; ok == false signals failure (keeps old marks).
 func (d *Document) Finish(id uint64, found []Range, ok bool) bool {
 	if !d.check.running || d.check.id != id {
 		return false
@@ -138,8 +137,8 @@ func (d *Document) Finish(id uint64, found []Range, ok bool) bool {
 	if !ok || outdated {
 		return false
 	}
-	from := partitionPoint(d.mistakes, func(m Range) bool { return m.Start < span.Start })
-	to := partitionPoint(d.mistakes, func(m Range) bool { return m.Start < span.End })
+	from := sort.Search(len(d.mistakes), func(i int) bool { return d.mistakes[i].Start >= span.Start })
+	to := sort.Search(len(d.mistakes), func(i int) bool { return d.mistakes[i].Start >= span.End })
 	shifted := make([]Range, len(found))
 	for i, m := range found {
 		shifted[i] = Range{Start: m.Start + span.Start, End: m.End + span.Start}
@@ -154,26 +153,13 @@ func (d *Document) Skip() {
 }
 
 func mark(unchecked []Range, span Range) []Range {
-	from := partitionPoint(unchecked, func(s Range) bool { return s.End < span.Start })
-	to := partitionPoint(unchecked, func(s Range) bool { return s.Start <= span.End })
+	from := sort.Search(len(unchecked), func(i int) bool { return unchecked[i].End >= span.Start })
+	to := sort.Search(len(unchecked), func(i int) bool { return unchecked[i].Start > span.End })
 	if from < to {
 		span.Start = min(span.Start, unchecked[from].Start)
 		span.End = max(span.End, unchecked[to-1].End)
 	}
 	return slices.Replace(unchecked, from, to, span)
-}
-
-func partitionPoint(s []Range, pred func(Range) bool) int {
-	lo, hi := 0, len(s)
-	for lo < hi {
-		mid := lo + (hi-lo)/2
-		if pred(s[mid]) {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return lo
 }
 
 type edit struct {
@@ -224,7 +210,14 @@ func Paragraph(text []uint16, at int) Range {
 }
 
 func hasLetter(units []uint16) bool {
-	for _, r := range utf16.Decode(units) {
+	for i := 0; i < len(units); i++ {
+		r := rune(units[i])
+		if i+1 < len(units) {
+			if pair := utf16.DecodeRune(r, rune(units[i+1])); pair != unicode.ReplacementChar {
+				r = pair
+				i++
+			}
+		}
 		if unicode.IsLetter(r) {
 			return true
 		}
