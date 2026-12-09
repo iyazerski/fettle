@@ -75,10 +75,12 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		// The UI holds still most of the time, so x264's slowest preset at a
-		// moderate CRF keeps text sharp in a small file for the landing page.
+		// aq-mode=3 spends bits on dark flat areas. Without it, soft shadows on
+		// the dark theme turn into visible blocks. The same file is shared on
+		// social media, so it errs toward quality over size.
 		cmd := exec.Command("ffmpeg", "-y", "-loglevel", "error", "-i", master,
-			"-c:v", "libx264", "-preset", "veryslow", "-tune", "animation", "-crf", "24",
+			"-c:v", "libx264", "-preset", "veryslow", "-crf", "18",
+			"-x264-params", "aq-mode=3:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709",
 			"-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
