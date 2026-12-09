@@ -52,7 +52,6 @@ func AuthorizeDictation(cb func(DictationProblem))                      { cb(Dic
 func StartDictation(*DictationHandler) DictationProblem                 { return DictationUnavailable }
 func StopDictation()                                                    {}
 func CancelDictation()                                                  {}
-func ConfigurePanel()                                                   {}
 func NewAXApps() *AXApps                                                { return &AXApps{} }
 func (*AXApps) Close()                                                  {}
 func (*AXApps) Focused() (AXFocus, bool)                                { return AXFocus{}, false }

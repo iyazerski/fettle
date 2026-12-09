@@ -278,7 +278,7 @@ func (st *State) onDeviceStatusView() {
 	t := st.T()
 	if st.OnDeviceStat == llm.AvailabilityReady {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
-			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Hex("#22c55e")))
+			ui.Icon(iconCheck).Style(s.Size(14), s.TextColor(s.Hex("#22c55e")))
 			ui.Text(t.OnDeviceReady).Style(s.FontSize(12.5), s.Grow(1))
 		})
 		return
@@ -309,7 +309,7 @@ func (st *State) chatGPTStatusView() {
 			who = *auth.Email
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Hex("#22c55e")))
+			ui.Icon(iconCheck).Style(s.Size(14), s.TextColor(s.Hex("#22c55e")))
 			ui.Text(i18n.Fill(t.SignedInAs, who)).Style(s.FontSize(12.5), s.Grow(1))
 			ui.Button(t.SignOut).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.SignOut() })
 		})
@@ -327,7 +327,7 @@ func (st *State) accessibilityControl() {
 	t := st.T()
 	if st.Trusted {
 		ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
-			ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Hex("#22c55e")))
+			ui.Icon(iconCheck).Style(s.Size(14), s.TextColor(s.Hex("#22c55e")))
 			ui.Text(t.Allowed).Style(s.FontSize(12.5))
 		})
 		return
@@ -354,7 +354,7 @@ func (st *State) aboutRow() {
 					})
 				case UpdateLatest:
 					ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-						ui.Icon(iconCheck).Style(s.Width(12), s.Height(12), s.TextColor(s.Hex("#22c55e")))
+						ui.Icon(iconCheck).Style(s.Size(12), s.TextColor(s.Hex("#22c55e")))
 						ui.Text(t.UpToDate).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 					})
 				case UpdateInstalling:
@@ -374,7 +374,7 @@ func (st *State) aboutRow() {
 					Style(s.Radius(14), s.Padding(4, 10), s.Gap(5), s.Align(s.Center)).
 					OnClick(func() { st.InstallUpdate() }).
 					Children(func() {
-						ui.Icon(iconDl).Style(s.Width(12), s.Height(12))
+						ui.Icon(iconDl).Style(s.Size(12))
 						ui.Text(i18n.Fill(t.UpdateTo, st.Update.Version)).Style(s.FontSize(12.5))
 					})
 			}

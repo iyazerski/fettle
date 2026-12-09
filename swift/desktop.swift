@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-// MARK: - Desktop Utilities, Screen Geometry & Panel
+// MARK: - Desktop Utilities & Screen Geometry
 
 @_cdecl("fettle_ax_trusted")
 public func fettle_ax_trusted(_ prompt: Int32) -> Int32 {
@@ -84,23 +84,4 @@ public func fettle_over_word(
     outX.pointee = x.rounded()
     outY.pointee = y.rounded()
     return 1
-}
-
-
-// Configure the main MyGo nonactivating panel so macOS routes mouseMoved events
-// to it instead of letting hover pass through to the active app behind it.
-@_cdecl("fettle_configure_panel")
-public func fettle_configure_panel() {
-    let apply = {
-        for win in NSApp.windows {
-            if let panel = win as? NSPanel, !panel.ignoresMouseEvents {
-                panel.acceptsMouseMovedEvents = true
-            }
-        }
-    }
-    if Thread.isMainThread {
-        apply()
-    } else {
-        DispatchQueue.main.async(execute: apply)
-    }
 }

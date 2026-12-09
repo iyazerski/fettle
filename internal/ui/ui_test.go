@@ -52,6 +52,7 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 	))
 
 	tester := mygoui.NewTester(st.View, 560, 480)
+	t.Cleanup(tester.Close)
 	tester.Frame()
 
 	if _, ok := tester.Find("Fix"); !ok {
@@ -73,6 +74,7 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 	st := newTestState(t)
 	tester := mygoui.NewTester(st.View, 560, 720)
+	t.Cleanup(tester.Close)
 
 	st.Page = PageSettings
 	st.bump()

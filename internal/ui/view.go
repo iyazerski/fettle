@@ -131,7 +131,7 @@ func (st *State) mainView() {
 	t := st.T()
 	st.headerView(
 		func() {
-			ui.Icon(appIcon()).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			ui.Icon(appIcon()).Style(s.Size(15), s.TextColor(s.Palette.Accent))
 		},
 		appinfo.Name(),
 		func() {
@@ -167,15 +167,15 @@ func (st *State) sourceView() {
 			st.recorderView(func() {
 				ui.PrimaryButton("").
 					Label(t.StopDictating).
-					Style(s.Width(26), s.Height(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
+					Style(s.Size(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
 					OnClick(func() { st.Dictate() }).
 					Children(func() {
-						ui.Icon(iconMic).Style(s.Width(14), s.Height(14))
+						ui.Icon(iconMic).Style(s.Size(14))
 					})
 			})
 		} else {
 			st.recorderView(func() {
-				ui.Row().Style(s.Width(26), s.Height(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+				ui.Row().Style(s.Size(26), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
 					ui.Spinner().Style(s.FontSize(12))
 				})
 			})
@@ -256,8 +256,8 @@ func (st *State) recorderView(trailing func()) {
 					s.Justify(s.SpaceBetween),
 				).Children(func() {
 					for _, lvl := range st.Dict.Levels {
-						h := float32(math.Round(2.0 + float64(lvl)*18.0))
-						ui.Box().Style(s.Width(2), s.Height(h), s.Radius(1), s.Background(s.Palette.Accent))
+						h := s.Length(math.Round(2.0 + float64(lvl)*18.0))
+						ui.Box().Style(s.Size(2, h), s.Radius(1), s.Background(s.Palette.Accent))
 					}
 				})
 				ui.Text(fmt.Sprintf("%d:%02d", secs/60, secs%60)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
@@ -279,7 +279,7 @@ func (st *State) actionsView() {
 			Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 			OnClick(func() { st.StartAction(prompts.Fix()) }).
 			Children(func() {
-				ui.Icon(iconSparkle).Style(s.Width(13), s.Height(13))
+				ui.Icon(iconSparkle).Style(s.Size(13))
 				ui.Text(t.Fix).Style(s.FontSize(13), s.FontWeight(s.Medium))
 			})
 
@@ -311,11 +311,11 @@ func (st *State) translateControl() {
 			).
 			OnClick(func() { st.StartAction(prompts.Translate()) }).
 			Children(func() {
-				ui.Icon(iconGlobe).Style(s.Width(13), s.Height(13))
+				ui.Icon(iconGlobe).Style(s.Size(13))
 				ui.Text(t.Translate).Style(s.FontSize(13))
 			})
 
-		ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Palette.Border))
+		ui.Box().Style(s.Size(1, 14), s.Background(s.Palette.Border))
 
 		anchor = ui.ButtonBase().
 			Label(t.TranslationLanguage).
@@ -334,7 +334,7 @@ func (st *State) translateControl() {
 			}).
 			Children(func() {
 				ui.Text(t.Language(st.Settings.Language)).Style(s.FontSize(12.5))
-				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11))
+				ui.Icon(iconChevDn).Style(s.Size(11))
 			})
 	})
 
@@ -366,7 +366,7 @@ func (st *State) languageListView() {
 			for _, name := range favs {
 				st.languageRow(name, true, t)
 			}
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.MarginY(3), s.Background(s.Palette.Border))
+			ui.Box().Style(s.Size(s.Fill, 1), s.MarginY(3), s.Background(s.Palette.Border))
 		}
 		for _, name := range rest {
 			st.languageRow(name, false, t)
@@ -377,8 +377,7 @@ func (st *State) languageListView() {
 func (st *State) languageRow(name string, fav bool, t *i18n.Strings) {
 	current := st.Settings.Language == name
 	ui.Row().Style(
-		s.Width(s.Fill),
-		s.Height(28),
+		s.Size(s.Fill, 28),
 		s.Padding(0, 4),
 		s.Gap(6),
 		s.Align(s.Center),
@@ -399,8 +398,7 @@ func (st *State) languageRow(name string, fav bool, t *i18n.Strings) {
 		ui.Button("").
 			Label(starTip).
 			Style(
-				s.Width(22),
-				s.Height(22),
+				s.Size(22),
 				s.Padding(0),
 				s.Radius(4),
 				s.Background(s.Transparent),
@@ -413,12 +411,12 @@ func (st *State) languageRow(name string, fav bool, t *i18n.Strings) {
 				st.ToggleFavourite(name)
 			}).
 			Children(func() {
-				ui.Icon(starIcon).Style(s.Width(13), s.Height(13), s.TextColor(starColor))
+				ui.Icon(starIcon).Style(s.Size(13), s.TextColor(starColor))
 			})
 
 		ui.Text(t.Language(name)).Style(s.FontSize(13), s.Grow(1))
 		if current {
-			ui.Icon(iconCheck).Style(s.Width(13), s.Height(13), s.TextColor(s.Palette.Accent))
+			ui.Icon(iconCheck).Style(s.Size(13), s.TextColor(s.Palette.Accent))
 		}
 	})
 }
@@ -447,11 +445,11 @@ func (st *State) rewriteControl() {
 			).
 			OnClick(func() { st.StartAction(prompts.Rewrite(cur)) }).
 			Children(func() {
-				ui.Icon(iconPen).Style(s.Width(13), s.Height(13))
+				ui.Icon(iconPen).Style(s.Size(13))
 				ui.Text(t.Rewrite).Style(s.FontSize(13))
 			})
 
-		ui.Box().Style(s.Width(1), s.Height(14), s.Background(s.Palette.Border))
+		ui.Box().Style(s.Size(1, 14), s.Background(s.Palette.Border))
 
 		ui.ButtonBase().
 			Label(t.RewriteStyle).
@@ -483,7 +481,7 @@ func (st *State) rewriteControl() {
 			}).
 			Children(func() {
 				ui.Text(t.Style(cur)).Style(s.FontSize(12.5))
-				ui.Icon(iconChevDn).Style(s.Width(11), s.Height(11))
+				ui.Icon(iconChevDn).Style(s.Size(11))
 			})
 	})
 }

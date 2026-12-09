@@ -56,8 +56,7 @@ func iconBtn(ic *ui.SVG, tip string, active bool, onClick func()) ui.Element {
 	btn := ui.Button("").
 		Label(tip).
 		Style(
-			s.Width(26),
-			s.Height(26),
+			s.Size(26),
 			s.Padding(0),
 			s.Radius(7),
 			s.Background(s.Transparent),
@@ -68,7 +67,7 @@ func iconBtn(ic *ui.SVG, tip string, active bool, onClick func()) ui.Element {
 		).
 		OnClick(onClick).
 		Children(func() {
-			ui.Icon(ic).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted))
+			ui.Icon(ic).Style(s.Size(14), s.TextColor(s.Palette.TextMuted))
 		})
 	if active {
 		btn.Style(s.Background(s.RGBA(139, 92, 246, 0.18)))
@@ -89,12 +88,12 @@ func noteView(msg string, failure bool) {
 		col := s.Palette.TextMuted
 		if failure {
 			col = s.Hex("#ef4444")
-			ui.Icon(iconAlert).Style(s.Width(14), s.Height(14), s.TextColor(col))
+			ui.Icon(iconAlert).Style(s.Size(14), s.TextColor(col))
 		}
 		ui.Text(msg).Style(s.FontSize(12), s.TextColor(col), s.Grow(1))
 	})
 }
 
 func dividerView() {
-	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(s.Palette.Border))
+	ui.Box().Style(s.Size(s.Fill, 1), s.Background(s.Palette.Border))
 }

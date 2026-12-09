@@ -75,7 +75,7 @@ jobs:
           xcode=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -n 1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Build universal binary and native bridge
@@ -91,7 +91,7 @@ jobs:
           lipo -info build/fettle build/libfettle_native.dylib
       - name: Test binary
         run: build/fettle --version
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: false
       # Apple Developer ID Application certificate (bundles G2 intermediate CA)
