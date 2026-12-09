@@ -201,51 +201,6 @@
     }
     .download:hover { opacity: 0.88; color: var(--bg); }
 
-    .all-downloads {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--muted);
-      font-size: 15px;
-      font-weight: 500;
-      text-decoration: none;
-      transition: color 120ms ease;
-    }
-    .all-downloads:hover {
-      color: var(--text);
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-    .all-downloads .ver {
-      font-weight: 400;
-      opacity: 0.8;
-    }
-    .all-downloads .ver:empty { display: none; }
-
-    .hero-facts {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 6px 18px;
-      margin: 22px 0 0;
-      padding: 0;
-      list-style: none;
-      color: var(--muted);
-      font-size: 14px;
-    }
-    .hero-facts li {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .hero-facts li::before {
-      content: "";
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-
     /* Seamless in-site animation */
     .shot {
       margin: 0 auto;
@@ -783,16 +738,7 @@
           <svg width="19" height="19" aria-hidden="true"><use href="#os-mac"/></svg>
           <span>Download for macOS</span>
         </a>
-        <a class="all-downloads" href="#install">
-          <span>All downloads</span>
-          <span id="version" class="ver"></span>
-        </a>
       </div>
-      <ul class="hero-facts">
-        <li>Free and open source</li>
-        <li>No account</li>
-        <li>Notarized by Apple</li>
-      </ul>
     </div>
 
     <div class="shot">
@@ -848,7 +794,7 @@
             <img src="assets/resources-light.png" width="1200" height="382" alt="Background RAM and CPU: Fettle 48 MB and 0.4%, LanguageTool 65 MB and 3.6%, ProWritingAid 85 MB and under 0.1%, Grammarly 500 MB and 0.6%">
           </picture>
         </div>
-        <p class="chart-note">Measured over 10 minutes on an M1 Pro with each app idle in the menu bar. Fettle had underlines on and was watching what you type. The others were fresh installs with no account and no Accessibility access, so they weren't checking text. Memory adds up all of an app's processes, like Activity Monitor does.</p>
+        <p class="chart-note">Measured over 10 minutes on an M1 Pro with each app idle. Fettle had underlines on. The others had no account or Accessibility access, so they weren't checking text.</p>
 
         <h3 class="compare-title">How Fettle compares</h3>
         <div class="compare-scroll">
@@ -919,7 +865,7 @@
       <div class="wrap">
         <div class="install-head">
           <h2 class="install-title">Download Fettle. <span>Free and open source for macOS.</span></h2>
-          <p class="install-release"><span id="install-release">Built from source by GitHub Actions.</span> Signed with a Developer ID and notarized by Apple.</p>
+          <p id="install-release" class="install-release">Built from source by GitHub Actions.</p>
         </div>
 
         <div class="install-group">
@@ -1106,7 +1052,6 @@
 
       function showVersion(tag) {
         if (!tag) return;
-        document.getElementById('version').textContent = tag;
         document.getElementById('install-release').textContent = 'The latest release is ' + tag.replace(/^v/, '') + '.';
       }
 
