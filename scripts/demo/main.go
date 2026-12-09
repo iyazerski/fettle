@@ -2,7 +2,7 @@
 // plugin. The Fettle panel in it is the app's own view (internal/ui), driven
 // by the frame's time. Only the apps around it are mockups.
 //
-//	go run ./scripts/demo                            # docs/assets/demo-{light,dark}.mp4 and posters
+//	go run ./scripts/demo                            # docs/assets/demo-{light,dark}[-mobile].mp4 and posters
 //	go run ./scripts/demo -stills 4.8,14 -o /tmp/demo  # PNGs of frames at those seconds
 package main
 
@@ -31,68 +31,90 @@ const (
 	fps            = 60
 )
 
+// posterAt is the frame for posters and the README: the Mail fix, open.
+var posterAt = T.panel1 + 0.9
+
 func main() {
 	out := flag.String("o", "docs/assets", "directory for the videos and posters, or for the stills")
 	only := flag.String("theme", "", "light or dark (both when empty)")
+	layout := flag.String("layout", "", "desktop or mobile (both when empty)")
 	stills := flag.String("stills", "", "seconds to draw as PNGs, comma separated")
 	blur := flag.Int("blur", 6, "motion blur samples, 0 for none")
 	flag.Parse()
 
-	for _, dark := range []bool{false, true} {
-		name := themeName(dark)
-		if *only != "" && *only != name {
+	for _, mobile := range []bool{false, true} {
+		if *layout != "" && *layout != layoutName(mobile) {
 			continue
 		}
-		comp := composition(dark, *blur)
-		if *stills != "" {
-			for _, part := range strings.Split(*stills, ",") {
-				sec, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
-				if err != nil {
-					log.Fatalf("bad still %q: %v", part, err)
-				}
-				img, err := render.Still(comp, int(math.Round(sec*fps)), render.Options{})
-				if err != nil {
-					log.Fatal(err)
-				}
-				writeImage(filepath.Join(*out, fmt.Sprintf("%s-%05.2f.png", name, sec)), img)
+		for _, dark := range []bool{false, true} {
+			if *only != "" && *only != themeName(dark) {
+				continue
 			}
-			continue
-		}
-		if err := os.MkdirAll(*out, 0o755); err != nil {
-			log.Fatal(err)
-		}
-		path := filepath.Join(*out, "demo-"+name+".mp4")
-		master := filepath.Join(os.TempDir(), "fettle-demo-"+name+".mov")
-		err := render.Video(context.Background(), comp, master, render.Options{
-			Encoder: render.FFmpeg, Codec: render.ProRes, ConstantFrameRate: true,
-			Progress: func(p render.Progress) {
-				if p.Done%120 == 0 || p.Done == p.Frames {
-					fmt.Printf("\r%s: %d/%d frames", name, p.Done, p.Frames)
+			name := themeName(dark)
+			if mobile {
+				name += "-mobile"
+			}
+			if *stills != "" {
+				for _, part := range strings.Split(*stills, ",") {
+					sec, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+					if err != nil {
+						log.Fatalf("bad still %q: %v", part, err)
+					}
+					writeImage(filepath.Join(*out, fmt.Sprintf("%s-%05.2f.png", name, sec)), still(dark, mobile, sec))
 				}
-			},
-		})
-		fmt.Println()
-		if err != nil {
-			log.Fatal(err)
+				continue
+			}
+			video(composition(dark, mobile, *blur), filepath.Join(*out, "demo-"+name+".mp4"))
+			writeImage(filepath.Join(*out, "demo-"+name+"-poster.jpg"), still(dark, mobile, posterAt))
 		}
-		// aq-mode=3 spends bits on dark flat areas. Without it, soft shadows on
-		// the dark theme turn into visible blocks. The same file is shared on
-		// social media, so it errs toward quality over size.
-		cmd := exec.Command("ffmpeg", "-y", "-loglevel", "error", "-i", master,
-			"-c:v", "libx264", "-preset", "veryslow", "-crf", "18",
-			"-x264-params", "aq-mode=3:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709",
-			"-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			log.Fatalf("encoding %s: %v", path, err)
-		}
-		os.Remove(master)
-		poster, err := render.Still(composition(dark, 0), 0, render.Options{})
-		if err != nil {
-			log.Fatal(err)
-		}
-		writeImage(filepath.Join(*out, "demo-"+name+"-poster.jpg"), poster)
 	}
+}
+
+func still(dark, mobile bool, sec float64) *image.RGBA {
+	img, err := render.Still(composition(dark, mobile, 0), int(math.Round(sec*fps)), render.Options{})
+	if err != nil {
+		log.Fatal(err)
+	}
+	return img
+}
+
+func video(comp render.Composition, path string) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		log.Fatal(err)
+	}
+	name := strings.TrimSuffix(filepath.Base(path), ".mp4")
+	master := filepath.Join(os.TempDir(), "fettle-"+name+".mov")
+	err := render.Video(context.Background(), comp, master, render.Options{
+		Encoder: render.FFmpeg, Codec: render.ProRes, ConstantFrameRate: true,
+		Progress: func(p render.Progress) {
+			if p.Done%120 == 0 || p.Done == p.Frames {
+				fmt.Printf("\r%s: %d/%d frames", name, p.Done, p.Frames)
+			}
+		},
+	})
+	fmt.Println()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer os.Remove(master)
+	// aq-mode=3 spends bits on dark flat areas. Without it, soft shadows on
+	// the dark theme turn into visible blocks. The same file is shared on
+	// social media, so it errs toward quality over size.
+	cmd := exec.Command("ffmpeg", "-y", "-loglevel", "error", "-i", master,
+		"-c:v", "libx264", "-preset", "veryslow", "-crf", "18",
+		"-x264-params", "aq-mode=3:deblock=-1,-1:colorprim=bt709:transfer=bt709:colormatrix=bt709",
+		"-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", path)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		log.Fatalf("encoding %s: %v", path, err)
+	}
+}
+
+func layoutName(mobile bool) string {
+	if mobile {
+		return "mobile"
+	}
+	return "desktop"
 }
 
 func themeName(dark bool) string {
@@ -102,14 +124,18 @@ func themeName(dark bool) string {
 	return "light"
 }
 
-func composition(dark bool, blur int) render.Composition {
+func composition(dark, mobile bool, blur int) render.Composition {
 	th := themeFor(dark)
+	w, h := stageW, stageH
+	if mobile {
+		w, h = mobileW, mobileH
+	}
 	return render.Composition{
-		Width: stageW * 2, Height: stageH * 2, Scale: 2, FPS: fps,
+		Width: w * 2, Height: h * 2, Scale: 2, FPS: fps,
 		Frames: int(math.Round(T.end * fps)), Dark: dark, Background: th.bg,
 		MotionBlur: render.MotionBlur{Samples: blur},
 		View: func(f render.Frame) {
-			v := &vid{f: f, th: th}
+			v := &vid{f: f, th: th, mobile: mobile}
 			v.stage()
 		},
 	}
@@ -137,9 +163,10 @@ func writeImage(path string, img *image.RGBA) {
 // vid is one build of the view. A view runs once per render worker, so
 // per-build state lives here, never in globals.
 type vid struct {
-	f     render.Frame
-	th    theme
-	panel *panel
+	f      render.Frame
+	th     theme
+	mobile bool
+	panel  *panel
 }
 
 func (v *vid) t() float64 { return v.f.Seconds() }

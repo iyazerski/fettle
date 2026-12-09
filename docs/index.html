@@ -22,6 +22,23 @@
   <meta name="twitter:description" content="Fix grammar, rewrite, translate, and dictate in any Mac app. Free, open-source macOS writing assistant powered by your ChatGPT plan or local models.">
   <meta name="twitter:image" content="https://iyazerski.github.io/fettle/assets/social-preview.png">
 
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Fettle",
+    "description": "Free, open-source writing assistant for macOS. Fix grammar, rewrite, translate, and dictate in any Mac app with your ChatGPT plan or local models.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "macOS 13 or later",
+    "url": "https://iyazerski.github.io/fettle/",
+    "downloadUrl": "https://github.com/iyazerski/fettle/releases/latest/download/Fettle.dmg",
+    "image": "https://iyazerski.github.io/fettle/assets/social-preview.png",
+    "license": "https://opensource.org/licenses/MIT",
+    "author": { "@type": "Person", "name": "Ihar Yazerski", "url": "https://github.com/iyazerski" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
   <style>
     :root {
       color-scheme: light dark;
@@ -126,22 +143,24 @@
     }
 
     .hero-brand {
-      position: relative;
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      margin: 0 auto 18px;
+      gap: 10px;
+      margin: 0 auto 20px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
     .hero-brand img {
-      position: absolute;
-      right: calc(100% + 16px);
       display: block;
-      width: clamp(46px, 6vw, 60px);
-      height: clamp(46px, 6vw, 60px);
-      border-radius: 13px;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
     }
     h1 {
-      margin: 0;
+      margin: 0 auto 16px;
+      max-width: 16ch;
+      text-wrap: balance;
       font-size: clamp(2.6rem, 6vw, 3.8rem);
       font-weight: 750;
       line-height: 1.05;
@@ -202,6 +221,30 @@
       opacity: 0.8;
     }
     .all-downloads .ver:empty { display: none; }
+
+    .hero-facts {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px 18px;
+      margin: 22px 0 0;
+      padding: 0;
+      list-style: none;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .hero-facts li {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hero-facts li::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
 
     /* Seamless in-site animation */
     .shot {
@@ -352,6 +395,13 @@
     }
     .compare thead .is-fettle {
       color: var(--accent);
+    }
+    .chart-note {
+      margin-top: 12px;
+      max-width: 80ch;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
     }
     .compare-note {
       margin-top: 10px;
@@ -640,6 +690,35 @@
       font-size: 13px;
     }
 
+    @media (max-width: 640px) {
+      .shot video { aspect-ratio: 580 / 640; }
+
+      /* The table becomes a card per row, each app on its own line. */
+      .compare-scroll { overflow: visible; border: 0; border-radius: 0; }
+      .compare { min-width: 0; }
+      .compare thead { display: none; }
+      .compare tbody, .compare tr, .compare th, .compare td { display: block; width: auto; }
+      .compare tr {
+        margin-bottom: 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .compare tbody th { padding: 12px 14px 8px; border-top: 0; }
+      .compare td {
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        gap: 12px;
+        padding: 8px 14px;
+      }
+      .compare td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--text);
+      }
+      .compare td.is-fettle::before { color: var(--accent); }
+    }
+
     @media (max-width: 820px) {
       .pillars-list { grid-template-columns: minmax(0, 1fr); }
       .pillars-list li + li { border-top: 1px solid var(--line); }
@@ -651,8 +730,6 @@
 
     @media (max-width: 560px) {
       .hero { padding-top: 32px; padding-bottom: 28px; }
-      .hero-brand { gap: 12px; }
-      .hero-brand img { position: static; }
       header nav { gap: 16px; }
       .nav-section { display: none; }
       .shot { padding: 0 8px; }
@@ -679,7 +756,7 @@
         Fettle
       </a>
       <nav>
-        <a class="nav-section" href="#performance">Performance</a>
+        <a class="nav-section" href="#compare">Compare</a>
         <a class="nav-section" href="#install">Install</a>
         <a class="nav-section" href="#faq">FAQ</a>
         <a href="https://github.com/iyazerski/fettle">
@@ -693,11 +770,12 @@
   <main>
     <div class="hero wrap">
       <div class="hero-brand">
-        <img src="icon.svg" alt="" width="60" height="60">
-        <h1>Fettle</h1>
+        <img src="icon.svg" alt="" width="36" height="36">
+        Fettle
       </div>
+      <h1>Write better in any Mac app.</h1>
       <p class="lead">
-        Fix grammar, rewrite, translate, and dictate in any Mac app. Works with your ChatGPT plan or local models.
+        Fix grammar, rewrite, translate, and dictate wherever you type. Works with your ChatGPT plan or local models.
       </p>
 
       <div class="cta-row">
@@ -710,6 +788,11 @@
           <span id="version" class="ver"></span>
         </a>
       </div>
+      <ul class="hero-facts">
+        <li>Free and open source</li>
+        <li>No account</li>
+        <li>Notarized by Apple</li>
+      </ul>
     </div>
 
     <div class="shot">
@@ -751,18 +834,21 @@
       </div>
     </section>
 
-    <section id="performance" class="section">
+    <section id="compare" class="section">
       <div class="wrap">
-        <h2>Light enough to forget it's running</h2>
+        <h2>Fettle vs. Grammarly, LanguageTool, and ProWritingAid</h2>
         <p class="section-intro">
-          Fettle is a small native app that sleeps until you press the shortcut or pause while typing. It uses about a tenth of Grammarly's memory and barely touches the CPU.
+          Fettle is free, needs no account, and lets you pick the AI model. It's also a small native app that uses about a tenth of Grammarly's memory and barely touches the CPU.
         </p>
         <div class="chart-shot">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="assets/resources-dark.png">
-            <img src="assets/resources-light.png" width="1200" height="440" alt="Background RAM and CPU: Fettle 48 MB and 0.4%, LanguageTool 65 MB and 3.6%, ProWritingAid 85 MB and under 0.1%, Grammarly 500 MB and 0.6%">
+            <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/resources-dark-mobile.png" width="440" height="704">
+            <source media="(max-width: 640px)" srcset="assets/resources-light-mobile.png" width="440" height="704">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/resources-dark.png" width="1200" height="382">
+            <img src="assets/resources-light.png" width="1200" height="382" alt="Background RAM and CPU: Fettle 48 MB and 0.4%, LanguageTool 65 MB and 3.6%, ProWritingAid 85 MB and under 0.1%, Grammarly 500 MB and 0.6%">
           </picture>
         </div>
+        <p class="chart-note">Measured over 10 minutes on an M1 Pro with each app idle in the menu bar. Fettle had underlines on and was watching what you type. The others were fresh installs with no account and no Accessibility access, so they weren't checking text. Memory adds up all of an app's processes, like Activity Monitor does.</p>
 
         <h3 class="compare-title">How Fettle compares</h3>
         <div class="compare-scroll">
@@ -779,50 +865,53 @@
             <tbody>
               <tr>
                 <th scope="row">Price</th>
-                <td class="is-fettle">Free. Cloud models use your own plan or API key</td>
-                <td>Free plan, Premium subscription</td>
-                <td>Free plan up to 500 words, Premium subscription</td>
-                <td>Free plan, Pro subscription</td>
+                <td class="is-fettle" data-label="Fettle">Free. Cloud models use your own plan or API key</td>
+                <td data-label="LanguageTool">Free plan, Premium subscription</td>
+                <td data-label="ProWritingAid">Free plan up to 500 words, Premium subscription</td>
+                <td data-label="Grammarly">Free plan, Pro subscription</td>
               </tr>
               <tr>
                 <th scope="row">Account</th>
-                <td class="is-fettle">Not needed</td>
-                <td>Optional</td>
-                <td>Required</td>
-                <td>Required</td>
+                <td class="is-fettle" data-label="Fettle">Not needed</td>
+                <td data-label="LanguageTool">Optional</td>
+                <td data-label="ProWritingAid">Required</td>
+                <td data-label="Grammarly">Required</td>
               </tr>
               <tr>
                 <th scope="row">AI model</th>
-                <td class="is-fettle">Your choice: ChatGPT plan, any API, Ollama, or on-device</td>
-                <td>Their cloud, or a self-hosted LanguageTool server</td>
-                <td>Their cloud</td>
-                <td>Their cloud</td>
+                <td class="is-fettle" data-label="Fettle">Your choice: ChatGPT plan, any API, Ollama, or on-device</td>
+                <td data-label="LanguageTool">Their cloud, or a self-hosted LanguageTool server</td>
+                <td data-label="ProWritingAid">Their cloud</td>
+                <td data-label="Grammarly">Their cloud</td>
               </tr>
               <tr>
                 <th scope="row">Languages</th>
-                <td class="is-fettle">Any language your model knows, translation into 40</td>
-                <td>30+</td>
-                <td>English only</td>
-                <td>English, plus basic checks in 20+</td>
+                <td class="is-fettle" data-label="Fettle">Any language your model knows, translation into 40</td>
+                <td data-label="LanguageTool">30+</td>
+                <td data-label="ProWritingAid">English only</td>
+                <td data-label="Grammarly">English, plus basic checks in 20+</td>
               </tr>
               <tr>
                 <th scope="row">Voice dictation</th>
-                <td class="is-fettle">Yes, with filler words removed</td>
-                <td>No</td>
-                <td>No</td>
-                <td>Not on Mac</td>
+                <td class="is-fettle" data-label="Fettle">Yes, with filler words removed</td>
+                <td data-label="LanguageTool">No</td>
+                <td data-label="ProWritingAid">No</td>
+                <td data-label="Grammarly">Not on Mac</td>
               </tr>
               <tr>
                 <th scope="row">Open source</th>
-                <td class="is-fettle">Yes (MIT)</td>
-                <td>Checking engine only (LGPL)</td>
-                <td>No</td>
-                <td>No</td>
+                <td class="is-fettle" data-label="Fettle">Yes (MIT)</td>
+                <td data-label="LanguageTool">Checking engine only (LGPL)</td>
+                <td data-label="ProWritingAid">No</td>
+                <td data-label="Grammarly">No</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p class="compare-note">From each vendor's site and help pages, December 2026.</p>
+        <!-- Sources, checked December 2026: grammarly.com/pro, support.grammarly.com (languages, speech-to-text on
+             iOS and Android only), languagetool.org/premium, languagetool.org/insights/post/product-languages-supported,
+             prowritingaid.com/pricing, help.prowritingaid.com/article/61. Accounts are from installing each Mac app. -->
+        <p class="compare-note">From each vendor's site and help pages, checked in December 2026.</p>
       </div>
     </section>
 
@@ -830,7 +919,7 @@
       <div class="wrap">
         <div class="install-head">
           <h2 class="install-title">Download Fettle. <span>Free and open source for macOS.</span></h2>
-          <p id="install-release" class="install-release">Built from source by GitHub Actions.</p>
+          <p class="install-release"><span id="install-release">Built from source by GitHub Actions.</span> Signed with a Developer ID and notarized by Apple.</p>
         </div>
 
         <div class="install-group">
@@ -921,6 +1010,27 @@
           </details>
 
           <details>
+            <summary>Is the download safe?</summary>
+            <div class="faq-body">
+              <p>Every release is built from the public source by GitHub Actions, signed with Fettle's Apple Developer ID, and notarized by Apple, so macOS opens it without warnings. The release page lists checksums, and <a href="https://github.com/iyazerski/fettle/blob/main/SECURITY.md#check-a-download">SECURITY.md</a> shows how to check a download.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>How do I update it?</summary>
+            <div class="faq-body">
+              <p>Open Settings and click <strong>Check for updates</strong>. Fettle downloads the new version, checks that it's signed by the same developer, and restarts. With Homebrew, run <code>brew upgrade --cask fettle</code>.</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>How do I uninstall it?</summary>
+            <div class="faq-body">
+              <p>Quit Fettle and move it to the Trash. To remove its settings and login item too, delete <code>~/Library/Application Support/Fettle</code>, <code>~/Library/LaunchAgents/dev.iyazerski.fettle.plist</code>, and <code>~/Library/Logs/fettle.log</code>, or run <code>brew uninstall --zap --cask fettle</code>. To remove your sign-in and API keys, delete the <code>dev.iyazerski.fettle</code> items in Keychain Access.</p>
+            </div>
+          </details>
+
+          <details>
             <summary>Does it work on Windows or Linux?</summary>
             <div class="faq-body">
               <p>Not yet. Fettle runs on macOS 13+ on both Apple silicon and Intel Macs (Apple's on-device model requires Apple silicon and macOS 26).</p>
@@ -942,7 +1052,7 @@
         <a href="https://github.com/iyazerski/fettle/blob/main/SECURITY.md">Security</a>
         <a href="https://buymeacoffee.com/iyazerski">Buy me a coffee</a>
       </nav>
-      <p class="trademark">Fettle isn't affiliated with or endorsed by Apple, OpenAI, or Grammarly. Their product names are trademarks of their owners.</p>
+      <p class="trademark">Fettle isn't affiliated with or endorsed by Apple, OpenAI, Grammarly, LanguageTool, ProWritingAid, or any other company named on this page. Product names are trademarks of their owners.</p>
     </div>
   </footer>
 
@@ -951,16 +1061,17 @@
       var demo = document.getElementById('hero-demo');
       if (demo) {
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+        var phoneMq = window.matchMedia('(max-width: 640px)');
         var reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-        var currentTheme = null;
+        var current = null;
 
         function syncDemo() {
-          var theme = darkMq.matches ? 'dark' : 'light';
-          if (theme !== currentTheme) {
+          var name = (darkMq.matches ? 'dark' : 'light') + (phoneMq.matches ? '-mobile' : '');
+          if (name !== current) {
             var resumeAt = demo.currentTime || 0;
-            currentTheme = theme;
-            demo.poster = 'assets/demo-' + theme + '-poster.jpg';
-            demo.src = 'assets/demo-' + theme + '.mp4';
+            current = name;
+            demo.poster = 'assets/demo-' + name + '-poster.jpg';
+            demo.src = 'assets/demo-' + name + '.mp4';
             if (resumeAt > 0 && !reducedMq.matches) {
               demo.addEventListener('loadedmetadata', function onMeta() {
                 demo.removeEventListener('loadedmetadata', onMeta);
@@ -979,6 +1090,7 @@
 
         syncDemo();
         darkMq.addEventListener('change', syncDemo);
+        phoneMq.addEventListener('change', syncDemo);
         reducedMq.addEventListener('change', syncDemo);
       }
 

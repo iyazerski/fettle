@@ -58,13 +58,17 @@ const (
 )
 
 func (v *vid) stage() {
+	if v.mobile {
+		v.stageMobile()
+		return
+	}
 	ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(v.th.bg)).Children(func() {
 		v.captions()
 		v.mail()
 		v.chat()
 		v.fettle()
 		v.speech()
-		v.keys()
+		v.keys(56, 478)
 		v.pointer()
 	})
 }
@@ -120,41 +124,8 @@ func sceneAt(t float64) int {
 func (v *vid) captions() {
 	th := v.th
 	for i, c := range captions {
-		span := v.sceneSpan(i)
-		ui.Column().Style(abs(56, 0), s.Width(276), s.Height(f32(stageH)), s.Justify(s.Center),
-			v.dyn(func(t float64) s.Attr {
-				// One caption leaves before the next comes in.
-				in := outCubic(prog(t, span[0]+0.05, span[0]+0.45))
-				if i == 0 {
-					in = 1
-					if t >= T.end-0.5 {
-						in = outCubic(prog(t, T.end-0.3, T.end))
-					}
-				}
-				out := prog(t, span[1]-0.35, span[1]-0.05)
-				if i == 0 && t >= T.end-0.5 {
-					out = 0
-				}
-				o := math.Min(in, 1-out)
-				y := 10*(1-in) - 8*out
-				return s.Of(s.Opacity(f32(o)), s.Pose(s.Transform{Y: f32(y)}))
-			}),
-		).Children(func() {
-			ui.Row().Style(s.Gap(6), s.MarginBottom(22)).Children(func() {
-				for j := range captions {
-					ui.Box().Style(s.Size(30, 3), s.Radius(2), s.Background(th.line), s.Overflow(s.Clip)).Children(func() {
-						ui.Box().Style(s.Height(s.Fill), s.Background(th.accent), v.dyn(func(t float64) s.Attr {
-							p := 0.0
-							if j < i {
-								p = 1
-							} else if j == i && !(i == 0 && t >= T.end-0.5) {
-								p = prog(t, span[0], span[1])
-							}
-							return s.Width(f32(30 * p))
-						}))
-					})
-				}
-			})
+		ui.Column().Style(abs(56, 0), s.Width(276), s.Height(f32(stageH)), s.Justify(s.Center), v.captionMotion(i)).Children(func() {
+			v.progress(i, s.MarginBottom(22))
 			ui.Text(c.title1).Style(s.FontSize(34), s.FontWeight(s.Weight(750)), s.LetterSpacing(-1), s.LineHeight(1.08), s.TextColor(th.text))
 			ui.Text(c.title2).Style(s.FontSize(34), s.FontWeight(s.Weight(750)), s.LetterSpacing(-1), s.LineHeight(1.08), s.TextColor(th.text))
 			ui.Text(c.body).Style(s.MarginTop(16), s.FontSize(15), s.LineHeight(1.5), s.TextColor(th.muted))
@@ -162,6 +133,49 @@ func (v *vid) captions() {
 			ui.Text(c.note).Style(s.FontSize(12.5), s.LineHeight(1.45), s.TextColor(th.faint))
 		})
 	}
+}
+
+// captionMotion fades caption i in and out with its scene. One caption
+// leaves before the next comes in.
+func (v *vid) captionMotion(i int) s.Attr {
+	span := v.sceneSpan(i)
+	return v.dyn(func(t float64) s.Attr {
+		in := outCubic(prog(t, span[0]+0.05, span[0]+0.45))
+		if i == 0 {
+			in = 1
+			if t >= T.end-0.5 {
+				in = outCubic(prog(t, T.end-0.3, T.end))
+			}
+		}
+		out := prog(t, span[1]-0.35, span[1]-0.05)
+		if i == 0 && t >= T.end-0.5 {
+			out = 0
+		}
+		o := math.Min(in, 1-out)
+		y := 10*(1-in) - 8*out
+		return s.Of(s.Opacity(f32(o)), s.Pose(s.Transform{Y: f32(y)}))
+	})
+}
+
+// progress is a bar per scene, filling as caption i's scene plays.
+func (v *vid) progress(i int, attrs ...s.Attr) {
+	th := v.th
+	span := v.sceneSpan(i)
+	ui.Row().Style(append([]s.Attr{s.Gap(6)}, attrs...)...).Children(func() {
+		for j := range captions {
+			ui.Box().Style(s.Size(30, 3), s.Radius(2), s.Background(th.line), s.Overflow(s.Clip)).Children(func() {
+				ui.Box().Style(s.Height(s.Fill), s.Background(th.accent), v.dyn(func(t float64) s.Attr {
+					p := 0.0
+					if j < i {
+						p = 1
+					} else if j == i && !(i == 0 && t >= T.end-0.5) {
+						p = prog(t, span[0], span[1])
+					}
+					return s.Width(f32(30 * p))
+				}))
+			})
+		}
+	})
 }
 
 // keyPress is a shortcut shown as key caps when it is pressed.
@@ -179,11 +193,11 @@ var keyPresses = []keyPress{
 	{T.send3 - 0.15, []string{"↩"}},
 }
 
-func (v *vid) keys() {
+func (v *vid) keys(x, y float64) {
 	th := v.th
 	for _, k := range keyPresses {
 		v.during(k.at, k.at+0.8, func() {
-			ui.Row().Style(abs(56, 478), s.Gap(8),
+			ui.Row().Style(abs(x, y), s.Gap(8),
 				v.dyn(func(t float64) s.Attr {
 					in := outCubic(prog(t, k.at, k.at+0.18))
 					o := math.Min(in, 1-prog(t, k.at+0.6, k.at+0.8))
