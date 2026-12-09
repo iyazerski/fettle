@@ -201,27 +201,6 @@
     }
     .download:hover { opacity: 0.88; color: var(--bg); }
 
-    .all-downloads {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      color: var(--muted);
-      font-size: 15px;
-      font-weight: 500;
-      text-decoration: none;
-      transition: color 120ms ease;
-    }
-    .all-downloads:hover {
-      color: var(--text);
-      text-decoration: underline;
-      text-underline-offset: 4px;
-    }
-    .all-downloads .ver {
-      font-weight: 400;
-      opacity: 0.8;
-    }
-    .all-downloads .ver:empty { display: none; }
-
     /* Seamless in-site animation */
     .shot {
       margin: 0 auto;
@@ -759,10 +738,6 @@
           <svg width="19" height="19" aria-hidden="true"><use href="#os-mac"/></svg>
           <span>Download for macOS</span>
         </a>
-        <a class="all-downloads" href="#install">
-          <span>All downloads</span>
-          <span id="version" class="ver"></span>
-        </a>
       </div>
     </div>
 
@@ -1077,7 +1052,6 @@
 
       function showVersion(tag) {
         if (!tag) return;
-        document.getElementById('version').textContent = tag;
         document.getElementById('install-release').textContent = 'The latest release is ' + tag.replace(/^v/, '') + '.';
       }
 
