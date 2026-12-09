@@ -12,8 +12,8 @@ Fix grammar, rewrite, translate, and dictate in any Mac app.
 [![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/iyazerski)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
-  <img src="docs/assets/hero-light.png" width="840" alt="Fettle fixing grammar with inline changes over Mail, translating into Spanish, and dictating by voice">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/demo-dark-poster.jpg">
+  <img src="docs/assets/demo-light-poster.jpg" width="840" alt="Fettle fixing grammar in a Mail draft, showing each change inline">
 </picture>
 
 </div>
