@@ -1,0 +1,266 @@
+<!doctype html>
+<!-- Source of docs/assets/resources-{light,dark}.png. Render from the repo root with:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=2 --window-size=1200,400 --screenshot=docs/assets/resources-light.png \
+    "file://$PWD/scripts/resources-chart.html?theme=light"
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+    --force-device-scale-factor=2 --window-size=1200,400 --screenshot=docs/assets/resources-dark.png \
+    "file://$PWD/scripts/resources-chart.html?theme=dark"
+
+Fettle: phys_footprint and average CPU (CPU time / uptime) of /Applications/Fettle.app after 13 hours
+with underlines on, M1 Pro, macOS 27.
+Grammarly: 300-500 MB from https://brow-app.com/blog/grammarly-doesnt-work-in-slack-heres-what-i-use-instead
+and https://www.reddit.com/r/macbookpro/comments/uz42me/high_ram_usage_for_grammarly_any_solution.
+Idle CPU rose from about 1% to 4-7% with it installed in
+https://justinharter.com/poor-surface-pro-battery-life-its-probably-grammarlys-fault.
+LanguageTool: 50-82 MB main-process footprint in the `sample` reports attached to
+https://github.com/languagetool-org/languagetool/issues/11984 (helper processes not counted).
+About 100% of a core while idle in the Activity Monitor screenshots on
+https://forum.languagetool.org/t/languagetool-for-desktop-is-using-an-excessive-amount-of-battery-energy-because-im-blocking-analytics/10023.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #ffffff;
+    --text: #14171d;
+    --sub: #575f6d;
+    --muted: #6b7280;
+    --grid: #e5e7eb;
+    --axis: #9ca3af;
+    --bar: #c4cbd6;
+    --accent: #7c3aed;
+    --val: #374151;
+  }
+  html.dark {
+    --bg: #0f1115;
+    --text: #eceef2;
+    --sub: #98a0ae;
+    --muted: #7c8596;
+    --grid: #222733;
+    --axis: #475063;
+    --bar: #3d4658;
+    --accent: #a78bfa;
+    --val: #c9d0dc;
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body {
+    width: 1200px;
+    height: 400px;
+    overflow: hidden;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding: 36px 48px 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .head h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--text);
+  }
+  .head p {
+    margin-top: 5px;
+    font-size: 14px;
+    color: var(--sub);
+  }
+
+  .chart-wrap {
+    margin-top: 18px;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    fill: var(--text);
+  }
+  .panel-unit {
+    font-size: 12px;
+    font-weight: 400;
+    fill: var(--muted);
+  }
+  .y-label {
+    font-size: 13.5px;
+    font-weight: 500;
+    fill: var(--text);
+    text-anchor: end;
+  }
+  .y-label.hero {
+    font-weight: 700;
+    fill: var(--accent);
+  }
+  .y-sub {
+    font-size: 11px;
+    fill: var(--muted);
+    text-anchor: end;
+  }
+  .tick {
+    font-size: 11.5px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-anchor: middle;
+  }
+  .val {
+    font-size: 12.5px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-weight: 500;
+    fill: var(--val);
+  }
+  .val.hero {
+    font-weight: 700;
+    fill: var(--accent);
+  }
+  .grid-line {
+    stroke: var(--grid);
+    stroke-width: 1;
+  }
+  .axis-line {
+    stroke: var(--axis);
+    stroke-width: 1.25;
+  }
+  .bar {
+    fill: var(--bar);
+  }
+  .bar.hero {
+    fill: var(--accent);
+  }
+
+  .foot {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .foot-main {
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .foot-note {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .bar.over {
+    fill: url(#fade);
+  }
+  .break {
+    stroke: var(--bg);
+    stroke-width: 3;
+  }
+</style>
+</head>
+<body>
+  <div class="head">
+    <h1>Background memory and CPU usage</h1>
+    <p>Running in the background, waiting for the next shortcut or typing pause (lower is better).</p>
+  </div>
+
+  <div class="chart-wrap">
+    <svg id="chart" viewBox="0 0 1104 196" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="fade" x1="0" x2="1">
+          <stop offset="0.75" stop-color="var(--bar)"/>
+          <stop offset="1" stop-color="var(--bar)" stop-opacity="0.35"/>
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="foot">
+    <p class="foot-main">Fettle is one small native process. Measured at 45 MB and 0.2% average CPU over 13 hours on an M1 Pro.</p>
+    <p class="foot-note">Grammarly and LanguageTool figures are approximate, from public user reports, and vary by version and setup. LanguageTool RAM is its main process only, and its CPU figure is a reported idle spike.</p>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    if (params.get("theme") === "dark") document.documentElement.classList.add("dark");
+
+    const rows = [
+      { name: "Fettle",       stack: "Go · Swift",              ram: 45,  ramText: "45 MB",   cpu: 0.2, cpuText: "0.2%", hero: true },
+      { name: "LanguageTool", stack: "Swift · WebKit",          ram: 80,  ramText: "~80 MB+", cpu: 100, cpuText: "up to 100%" },
+      { name: "Grammarly",    stack: "Swift · JavaScriptCore",  ram: 400, ramText: "300–500 MB", cpu: 4.5, cpuText: "3–6%" },
+    ];
+
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.getElementById("chart");
+    const el = (tag, attrs = {}, text) => {
+      const n = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+      if (text !== undefined) n.textContent = text;
+      return n;
+    };
+
+    const topY = 34;
+    const rowStep = 44;
+    const barH = 24;
+    const chartBottom = topY + rows.length * rowStep + 4;
+
+    // Two plot areas sharing the left y-axis labels
+    const ramX0 = 190, ramW = 350, ramMax = 500;
+    const cpuX0 = 680, cpuW = 270, cpuMax = 10;
+
+    // Panel headers
+    svg.appendChild(el("text", { x: ramX0, y: 15, class: "panel-title" }, "Memory (RAM)"));
+    svg.appendChild(el("text", { x: ramX0 + 102, y: 15, class: "panel-unit" }, "MB"));
+    svg.appendChild(el("text", { x: cpuX0, y: 15, class: "panel-title" }, "Idle CPU"));
+    svg.appendChild(el("text", { x: cpuX0 + 62, y: 15, class: "panel-unit" }, "% of one core"));
+
+    const grid = (x0, w, max, ticks, fmt) => {
+      for (const t of ticks) {
+        const x = x0 + (t / max) * w;
+        svg.appendChild(el("line", {
+          x1: x, y1: topY - 4, x2: x, y2: chartBottom,
+          class: t === 0 ? "axis-line" : "grid-line",
+        }));
+        svg.appendChild(el("text", { x, y: chartBottom + 18, class: "tick" }, fmt(t)));
+      }
+      svg.appendChild(el("line", { x1: x0, y1: chartBottom, x2: x0 + w, y2: chartBottom, class: "axis-line" }));
+    };
+    grid(ramX0, ramW, ramMax, [0, 100, 200, 300, 400, 500], String);
+    grid(cpuX0, cpuW, cpuMax, [0, 5, 10], t => t + "%");
+
+    // Flat left edge on the axis, crisp 2px right radius.
+    const bar = (x0, y, w, cls) => el("path", {
+      d: `M${x0},${y} H${x0 + w - 2} Q${x0 + w},${y} ${x0 + w},${y + 2} V${y + barH - 2} Q${x0 + w},${y + barH} ${x0 + w - 2},${y + barH} H${x0} Z`,
+      class: cls,
+    });
+
+    rows.forEach((r, i) => {
+      const y = topY + i * rowStep + 8;
+      const cy = y + barH / 2;
+      const hero = r.hero ? " hero" : "";
+
+      svg.appendChild(el("text", { x: ramX0 - 14, y: cy - 1, class: "y-label" + hero }, r.name));
+      svg.appendChild(el("text", { x: ramX0 - 14, y: cy + 12, class: "y-sub" }, r.stack));
+
+      const rw = Math.max(4, (r.ram / ramMax) * ramW);
+      svg.appendChild(bar(ramX0, y, rw, "bar" + hero));
+      svg.appendChild(el("text", { x: ramX0 + rw + 8, y: cy + 4, class: "val" + hero }, r.ramText));
+
+      // Values past the axis run off its end with a break mark.
+      const over = r.cpu > cpuMax;
+      const cw = over ? cpuW + 24 : Math.max(4, (r.cpu / cpuMax) * cpuW);
+      svg.appendChild(bar(cpuX0, y, cw, "bar" + hero + (over ? " over" : "")));
+      if (over) {
+        const bx = cpuX0 + cpuW + 6;
+        svg.appendChild(el("line", { x1: bx - 4, y1: y + barH + 3, x2: bx + 4, y2: y - 3, class: "break" }));
+      }
+      svg.appendChild(el("text", { x: cpuX0 + cw + 8, y: cy + 4, class: "val" + hero }, r.cpuText));
+    });
+  </script>
+</body>
+</html>
