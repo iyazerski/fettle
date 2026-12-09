@@ -50,15 +50,15 @@
     font: 14px ui-monospace, "SF Mono", Menlo, monospace;
   }
 
-  /* Right: Fettle dark-mode panel */
+  /* Right: Fettle dark-mode panel (matches internal/ui/theme.go) */
   .panel {
     position: absolute; left: 544px; top: 50%; transform: translateY(-50%);
     width: 672px;
-    background: #1f2127;
-    border: 1px solid #343741;
+    background: #1e1e23;
+    border: 1px solid rgba(255, 255, 255, 0.20);
     border-radius: 16px;
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5);
-    padding: 18px;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.6);
+    padding: 16px;
     display: flex; flex-direction: column; gap: 14px;
     color: #f1f2f5;
   }
@@ -66,72 +66,73 @@
     display: flex; align-items: center; justify-content: space-between;
   }
   .p-brand {
-    display: flex; align-items: center; gap: 8px;
+    display: flex; align-items: center; gap: 7px;
     font-size: 15px; font-weight: 600; color: #f1f2f5;
   }
-  .p-brand svg { width: 17px; height: 17px; color: #47b8cc; }
+  .p-brand svg { width: 17px; height: 17px; color: #158195; }
   .p-tools {
-    display: flex; align-items: center; gap: 12px; color: #9097a4;
+    display: flex; align-items: center; gap: 14px; color: #98a0ae;
   }
   .p-tools svg { width: 15.5px; height: 15.5px; display: block; }
 
   .p-source {
-    background: #181a1f; border: 1px solid #2e313b; border-radius: 11px;
-    padding: 13px 50px 13px 15px; position: relative;
-    font-size: 14.5px; line-height: 1.55; color: #e5e7eb;
+    background: #27272e; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px;
+    padding: 13px 54px 13px 15px; position: relative;
+    font-size: 15px; line-height: 1.5; color: #f1f2f5;
   }
   .p-source-icons {
-    position: absolute; top: 12px; right: 12px;
-    display: flex; align-items: center; gap: 9px; color: #9097a4;
+    position: absolute; top: 13px; right: 13px;
+    display: flex; align-items: center; gap: 11px; color: #98a0ae;
   }
-  .p-source-icons svg { width: 14.5px; height: 14.5px; display: block; }
+  .p-source-icons svg { width: 15px; height: 15px; display: block; }
 
   .p-actions {
-    display: flex; align-items: center; gap: 9px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
   }
   .btn-primary {
     display: inline-flex; align-items: center; gap: 6.5px;
-    height: 33px; padding: 0 15px; border-radius: 999px;
+    height: 32px; padding: 0 14px; border-radius: 999px;
     background: #158195; color: #ffffff;
-    font-size: 14px; font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    font-size: 14.5px; font-weight: 500;
   }
-  .btn-primary svg { width: 15px; height: 15px; }
+  .btn-primary svg { width: 14.5px; height: 14.5px; }
 
   .btn-split {
     display: inline-flex; align-items: center;
-    height: 33px; border-radius: 999px;
-    background: #2a2d35; border: 1px solid #3c404b;
-    color: #f1f2f5; font-size: 14px; font-weight: 500;
-    overflow: hidden;
+    height: 32px; border-radius: 999px; padding: 0 2px;
+    background: #27272e; border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(241, 242, 245, 0.78); font-size: 14.5px; font-weight: 400;
   }
   .btn-split-part {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 0 12px; height: 100%;
+    display: inline-flex; align-items: center; gap: 5.5px;
+    padding: 0 11px;
   }
-  .btn-split-part + .btn-split-part {
-    border-left: 1px solid #393d48;
-    padding-left: 10px; padding-right: 13px;
+  .btn-split-sep {
+    width: 1px; height: 16px; background: rgba(255, 255, 255, 0.12);
   }
-  .btn-split svg { width: 14.5px; height: 14.5px; color: #f1f2f5; }
-  .btn-split .chev { width: 12px; height: 12px; color: #9097a4; }
+  .btn-split-val {
+    display: inline-flex; align-items: center; gap: 4.5px;
+    padding: 0 10px; font-size: 14px; color: #98a0ae;
+  }
+  .btn-split svg { width: 14.5px; height: 14.5px; }
+  .btn-split .chev { width: 12px; height: 12px; color: #98a0ae; }
 
   .p-result {
-    background: #181a1f; border: 1px solid #2e313b; border-radius: 11px;
-    padding: 14px 15px 15px; display: flex; flex-direction: column; gap: 12px;
+    background: #27272e; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 12px;
+    padding: 14px 15px 14px; display: flex; flex-direction: column; gap: 11px;
   }
   .p-res-head {
     display: flex; align-items: center; justify-content: space-between;
-    padding-bottom: 10px; border-bottom: 1px solid #2a2d36;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   }
   .p-res-label {
-    display: inline-flex; align-items: center; gap: 7px;
-    font-size: 14px; font-weight: 600; color: #f1f2f5;
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 14.5px; font-weight: 600; color: #f1f2f5;
   }
-  .p-res-label svg { width: 15px; height: 15px; color: #47b8cc; }
+  .p-res-label svg { width: 15.5px; height: 15.5px; color: #158195; }
   .p-toggle {
     display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13.5px; color: #989fa9;
+    font-size: 13.5px; color: #98a0ae;
   }
   .switch {
     width: 34px; height: 19px; border-radius: 999px; background: #158195;
@@ -140,19 +141,20 @@
   .switch::after {
     content: ""; position: absolute; right: 2px; top: 2px;
     width: 15px; height: 15px; border-radius: 50%; background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   }
 
   .p-res-body {
-    font-size: 15px; line-height: 1.65; color: #e5e7eb;
+    font-size: 15px; line-height: 1.6; color: #f1f2f5;
   }
   .del {
     background: rgba(239, 68, 68, 0.22); color: #fca5a5;
     text-decoration: line-through;
-    padding: 1px 5px; border-radius: 4px;
+    padding: 0 3px; border-radius: 3px;
   }
   .add {
-    background: rgba(34, 197, 94, 0.20); color: #86efac;
-    padding: 1px 5px; border-radius: 4px; font-weight: 500;
+    background: rgba(34, 197, 94, 0.22); color: #86efac;
+    padding: 0 3px; border-radius: 3px; font-weight: 500;
   }
 
   .p-res-foot {
@@ -160,9 +162,9 @@
   }
   .btn-sec {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 33px; padding: 0 14px; border-radius: 999px;
-    background: #2a2d35; border: 1px solid #3c404b;
-    color: #f1f2f5; font-size: 14px; font-weight: 500;
+    height: 32px; padding: 0 14px; border-radius: 999px;
+    background: #1e1e23; border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f1f2f5; font-size: 14.5px; font-weight: 400;
   }
   .btn-sec svg { width: 14.5px; height: 14.5px; }
 </style>
@@ -215,11 +217,13 @@
       <div class="btn-primary"><svg><use href="#i-nib"/></svg> Fix</div>
       <div class="btn-split">
         <div class="btn-split-part"><svg><use href="#i-globe"/></svg> Translate</div>
-        <div class="btn-split-part"><svg class="chev"><use href="#i-chev"/></svg> Spanish</div>
+        <div class="btn-split-sep"></div>
+        <div class="btn-split-val">Spanish <svg class="chev"><use href="#i-chev"/></svg></div>
       </div>
       <div class="btn-split">
         <div class="btn-split-part"><svg><use href="#i-pen"/></svg> Rewrite</div>
-        <div class="btn-split-part"><svg class="chev"><use href="#i-chev"/></svg> Formal</div>
+        <div class="btn-split-sep"></div>
+        <div class="btn-split-val">Formal <svg class="chev"><use href="#i-chev"/></svg></div>
       </div>
     </div>
     <div class="p-result">
