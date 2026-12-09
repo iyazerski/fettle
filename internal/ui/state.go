@@ -267,7 +267,6 @@ func (s *State) CreateWindow() *mygo.Window {
 		e.PreventDefault()
 		s.Hide()
 	})
-	native.ConfigurePanel()
 	s.Win = w
 	return w
 }

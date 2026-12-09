@@ -50,8 +50,8 @@ func (st *State) answerView(ans *Answer) {
 		s.Background(s.Palette.Surface),
 		border(1, s.Palette.Border),
 	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Height(26), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Icon(glyph).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+		ui.Row().Style(s.Size(s.Fill, 26), s.Align(s.Center), s.Gap(8)).Children(func() {
+			ui.Icon(glyph).Style(s.Size(14), s.TextColor(s.Palette.Accent))
 			ui.Text(title).Style(s.FontSize(13), s.FontWeight(s.Weight(600)))
 			if running {
 				ui.Spinner().Style(s.FontSize(11))
@@ -62,7 +62,7 @@ func (st *State) answerView(ans *Answer) {
 					Style(s.Background(s.Transparent), border(0, s.Transparent), s.Padding(3, 8), s.Gap(5), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover))).
 					OnClick(func() { st.Stop() }).
 					Children(func() {
-						ui.Icon(iconStop).Style(s.Width(12), s.Height(12), s.TextColor(s.Palette.TextMuted))
+						ui.Icon(iconStop).Style(s.Size(12), s.TextColor(s.Palette.TextMuted))
 						ui.Text(t.Stop).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
 					})
 			}
@@ -118,7 +118,7 @@ func (st *State) answerView(ans *Answer) {
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 					OnClick(func() { st.CopyResult() }).
 					Children(func() {
-						ui.Icon(copyIcon).Style(s.Width(13), s.Height(13))
+						ui.Icon(copyIcon).Style(s.Size(13))
 						ui.Text(copyLabel).Style(s.FontSize(13))
 					})
 
@@ -127,7 +127,7 @@ func (st *State) answerView(ans *Answer) {
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 					OnClick(func() { st.ReplaceResult() }).
 					Children(func() {
-						ui.Icon(iconReplace).Style(s.Width(13), s.Height(13))
+						ui.Icon(iconReplace).Style(s.Size(13))
 						ui.Text(t.Replace).Style(s.FontSize(13), s.FontWeight(s.Medium))
 					})
 			})

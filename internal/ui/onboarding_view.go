@@ -16,7 +16,7 @@ func (st *State) onboardingView() {
 
 	lead := func() {
 		if step == StepWelcome {
-			ui.Icon(appIcon()).Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Accent))
+			ui.Icon(appIcon()).Style(s.Size(15), s.TextColor(s.Palette.Accent))
 		} else {
 			iconBtn(iconBack, t.Back, false, func() { st.OnboardingBack() })
 		}
@@ -28,7 +28,7 @@ func (st *State) onboardingView() {
 				if at <= step {
 					col = s.Palette.Accent
 				}
-				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.Background(col))
+				ui.Box().Style(s.Size(6), s.Radius(3), s.Background(col))
 			}
 		})
 	}
@@ -110,7 +110,7 @@ func (st *State) providerChoice(p settings.Provider, title, body string) {
 			ui.Text(title).Style(s.FontSize(13.5), s.FontWeight(s.Medium))
 			ui.Spacer()
 			if picked {
-				ui.Icon(iconCheck).Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Accent))
+				ui.Icon(iconCheck).Style(s.Size(14), s.TextColor(s.Palette.Accent))
 			}
 		})
 		ui.Text(body).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))

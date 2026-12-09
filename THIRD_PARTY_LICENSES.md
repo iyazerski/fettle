@@ -209,7 +209,7 @@ Fettle is built from the open-source Go modules below.
 
 ```
 
-## github.com/egoist/mygo v1.0.0-beta.4
+## github.com/egoist/mygo v1.0.0-beta.9
 
 ```text
 MIT License
@@ -297,7 +297,7 @@ For more information, please refer to <https://unlicense.org/>
 
 ```
 
-## golang.org/x/text v0.43.0
+## golang.org/x/text v0.44.0
 
 ```text
 Copyright 2009 The Go Authors.

@@ -230,10 +230,3 @@ func OverWord(word Rect, width, height, gap float64) (float64, float64, bool) {
 	}
 	return x, y, true
 }
-
-func ConfigurePanel() {
-	if Init() != nil {
-		return
-	}
-	fnConfigurePanel()
-}
