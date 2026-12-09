@@ -18,7 +18,7 @@ func (st *State) answerView(ans *Answer) {
 	var glyph *ui.SVG
 	switch ans.Action.Kind {
 	case prompts.ActionFix:
-		glyph = iconSparkle
+		glyph = iconNib
 		if running {
 			title = t.Fixing
 		} else {

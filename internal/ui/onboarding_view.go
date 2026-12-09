@@ -93,7 +93,7 @@ func (st *State) providerChoice(p settings.Provider, title, body string) {
 	fill := s.Palette.Surface
 	if picked {
 		edge = s.Palette.Accent
-		fill = s.RGBA(139, 92, 246, 0.09)
+		fill = s.RGBA(21, 129, 149, 0.1)
 	}
 	ui.Column().Style(
 		s.Width(s.Fill),

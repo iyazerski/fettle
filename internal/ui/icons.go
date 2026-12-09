@@ -14,7 +14,7 @@ func svgIcon(body string) *ui.SVG {
 }
 
 var (
-	iconSparkle = svgIcon(`<path d="M12 3.5l1.9 4.6a3 3 0 0 0 1.6 1.6l4.6 1.9-4.6 1.9a3 3 0 0 0-1.6 1.6L12 19.7l-1.9-4.6a3 3 0 0 0-1.6-1.6l-4.6-1.9 4.6-1.9a3 3 0 0 0 1.6-1.6z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`)
+	iconNib     = svgIcon(`<path d="M12 3.25 17.5 11.25 15.2 17H8.8L6.5 11.25z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M12 3.6v6.2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="12" cy="11.2" r="1.4" fill="currentColor"/><path d="M7.5 20.25h9" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>`)
 	iconHammer  = svgIcon(`<path d="M15 4l5 5-2.5 2.5-5-5L15 4zM11.5 9.5l3 3-8.5 8.5a2.12 2.12 0 0 1-3-3l8.5-8.5z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`)
 	iconGlobe   = svgIcon(`<circle cx="12" cy="12" r="8.75" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M3.5 12h17M12 3.25c2.3 2.4 3.5 5.3 3.5 8.75s-1.2 6.35-3.5 8.75c-2.3-2.4-3.5-5.3-3.5-8.75s1.2-6.35 3.5-8.75z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`)
 	iconGear    = svgIcon(`<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>`)
@@ -38,7 +38,7 @@ func appIcon() *ui.SVG {
 	if appinfo.Dev {
 		return iconHammer
 	}
-	return iconSparkle
+	return iconNib
 }
 
 func trayIconPNG() []byte {
