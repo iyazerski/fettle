@@ -17,7 +17,7 @@ Fettle Dev is any build with `-tags dev` (`internal/appinfo.Dev`). It runs besid
 | Bundle ID, keychain service, login item | `dev.iyazerski.fettle` | `dev.iyazerski.fettle.dev` |
 | Settings and lock | `~/Library/Application Support/Fettle/` | `~/Library/Application Support/Fettle Dev/` |
 | Default shortcut | ⌃⌥E | ⌃⌥⇧E |
-| Menu bar icon | sparkles | hammer |
+| Menu bar icon | fountain nib | hammer |
 
 - Its output goes to `build/fettle-dev.log`.
 - New settings start on Apple's on-device model, so no sign-in is needed. It needs Apple Intelligence turned on.

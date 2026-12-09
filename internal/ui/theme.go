@@ -23,9 +23,9 @@ func makeFettleTheme(dark bool) *ui.Theme {
 	var t *ui.Theme
 	if dark {
 		t = ui.DarkTheme()
-		t.Accent = s.Hex("#8b5cf6")
-		t.AccentHover = s.Hex("#9b72f8")
-		t.AccentPressed = s.Hex("#7c3aed")
+		t.Accent = s.Hex("#158195")
+		t.AccentHover = s.Hex("#1c95ab")
+		t.AccentPressed = s.Hex("#0f6d7e")
 		t.AccentText = s.Hex("#ffffff")
 		t.Background = s.Hex("#1e1e23")
 		t.Surface = s.Hex("#27272e")
@@ -33,9 +33,9 @@ func makeFettleTheme(dark bool) *ui.Theme {
 		t.SurfacePressed = s.Hex("#3c3c47")
 	} else {
 		t = ui.LightTheme()
-		t.Accent = s.Hex("#7c3aed")
-		t.AccentHover = s.Hex("#6d28d9")
-		t.AccentPressed = s.Hex("#5b21b6")
+		t.Accent = s.Hex("#0c697a")
+		t.AccentHover = s.Hex("#095563")
+		t.AccentPressed = s.Hex("#074450")
 		t.AccentText = s.Hex("#ffffff")
 		t.Background = s.Hex("#ffffff")
 		t.Surface = s.Hex("#f4f4f6")
@@ -70,7 +70,7 @@ func iconBtn(ic *ui.SVG, tip string, active bool, onClick func()) ui.Element {
 			ui.Icon(ic).Style(s.Size(14), s.TextColor(s.Palette.TextMuted))
 		})
 	if active {
-		btn.Style(s.Background(s.RGBA(139, 92, 246, 0.18)))
+		btn.Style(s.Background(s.RGBA(21, 129, 149, 0.2)))
 	}
 	return btn
 }

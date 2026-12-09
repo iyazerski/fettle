@@ -172,7 +172,7 @@ var (
 )
 
 func myMsg(text string) message {
-	return message{"Jordan Kim", "JK", "#8b5cf6", "10:33 AM", text}
+	return message{"Jordan Kim", "JK", "#158195", "10:33 AM", text}
 }
 
 func (v *vid) chat() {

@@ -279,7 +279,7 @@ func (st *State) actionsView() {
 			Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
 			OnClick(func() { st.StartAction(prompts.Fix()) }).
 			Children(func() {
-				ui.Icon(iconSparkle).Style(s.Size(13))
+				ui.Icon(iconNib).Style(s.Size(13))
 				ui.Text(t.Fix).Style(s.FontSize(13), s.FontWeight(s.Medium))
 			})
 
