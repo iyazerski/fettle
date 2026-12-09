@@ -178,13 +178,13 @@ function themeFor(dark: boolean) {
       winShadow: { y: 18, blur: 50, color: "rgba(0,0,0,0.55)" } as BoxShadow,
       // Fettle panel palette (matches internal/ui/theme.go)
       pBg: "#1e1e23", pSurface: "#27272e", pBorder: "rgba(255,255,255,0.12)",
+      panelEdge: "rgba(255,255,255,0.20)",
       pText: "#f1f2f5", pTextSoft: "rgba(241,242,245,0.78)", pMuted: "#98a0ae",
       pAccent: "#158195", pAccentText: "#ffffff",
       delFg: "#fca5a5", delBg: "rgba(239,68,68,0.22)",
       addFg: "#86efac", addBg: "rgba(34,197,94,0.22)",
       panelShadows: [
-        { y: 16, blur: 44, color: "rgba(0,0,0,0.6)" },
-        { spread: 1, color: "rgba(255,255,255,0.12)" },
+        { y: 18, blur: 48, color: "rgba(0,0,0,0.68)" },
       ] as BoxShadow[],
     }
   }
@@ -201,12 +201,13 @@ function themeFor(dark: boolean) {
     winShadow: { y: 18, blur: 50, color: "rgba(15,23,42,0.13)" } as BoxShadow,
     // Fettle panel palette (matches internal/ui/theme.go)
     pBg: "#ffffff", pSurface: "#f4f4f6", pBorder: "rgba(0,0,0,0.10)",
+    panelEdge: "rgba(0,0,0,0.16)",
     pText: "#14171d", pTextSoft: "rgba(20,23,29,0.78)", pMuted: "#686e7a",
     pAccent: "#0c697a", pAccentText: "#ffffff",
     delFg: "#b91c1c", delBg: "rgba(239,68,68,0.15)",
     addFg: "#15803d", addBg: "rgba(34,197,94,0.17)",
     panelShadows: [
-      { y: 18, blur: 48, color: "rgba(15,23,42,0.24)" },
+      { y: 18, blur: 48, color: "rgba(15,23,42,0.22)" },
     ] as BoxShadow[],
   }
 }
@@ -761,8 +762,8 @@ function demo(th: Theme, t: number, mobile: boolean): Child {
         padding={14}
         gap={12}
         background={th.pBg}
-        borderWidth={th.dark ? 0 : 1}
-        borderColor={th.dark ? undefined : th.pBorder}
+        borderWidth={1}
+        borderColor={th.panelEdge}
         shadow={th.panelShadows}
         opacity={o}
         y={-6 * (1 - inn)}
