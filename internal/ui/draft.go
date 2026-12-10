@@ -6,8 +6,8 @@ import (
 	"unicode"
 
 	"github.com/iyazerski/fettle/internal/diff"
-	"github.com/iyazerski/fettle/internal/hyphens"
 	"github.com/iyazerski/fettle/internal/prompts"
+	"github.com/iyazerski/fettle/internal/punctuation"
 )
 
 type StatusKind uint8
@@ -127,7 +127,7 @@ func (d *Draft) MarkCopied() {
 }
 
 // Complete finalizes a streamed model answer: strips trailing whitespace, restores
-// hyphens on Fix/Rewrite, and computes the word diff (for Fix/Rewrite).
+// the author's punctuation style on Fix/Rewrite, and computes the word diff.
 func Complete(action prompts.Action, source, raw, emptyMsg string) Status {
 	cleaned := strings.TrimRightFunc(raw, unicode.IsSpace)
 	if cleaned == "" {
@@ -135,7 +135,7 @@ func Complete(action prompts.Action, source, raw, emptyMsg string) Status {
 	}
 	var changes []diff.Piece
 	if action.Kind == prompts.ActionFix || action.Kind == prompts.ActionRewrite {
-		cleaned = hyphens.Restore(source, cleaned)
+		cleaned = punctuation.Restore(source, cleaned)
 		changes = diff.Words(source, cleaned)
 	}
 	return Status{

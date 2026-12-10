@@ -37,6 +37,10 @@ func newTestState(t *testing.T) *State {
 	st.onMain = func(fn func()) { fn() }
 	st.copyToClipboard = func(string) {}
 	st.quitApp = func() {}
+	t.Cleanup(func() {
+		st.Draft.Cancel()
+		_ = st.Saver.Flush()
+	})
 	return st
 }
 
@@ -169,5 +173,28 @@ func TestPickerViewsRenderAndUpdateState(t *testing.T) {
 	styleTester.Frame()
 	if st.Settings.RewriteStyle != prompts.StyleClearer {
 		t.Fatalf("expected rewrite style clearer, got %q", st.Settings.RewriteStyle)
+	}
+}
+
+func TestCompleteIgnoresTypographicQuoteSwaps(t *testing.T) {
+	st := Complete(prompts.Fix(), `I'm sure he said "hi".`, "I’m sure he said “hi”.", "empty")
+	if st.Kind != StatusDone {
+		t.Fatalf("expected StatusDone, got %v", st.Kind)
+	}
+	if st.Text != `I'm sure he said "hi".` {
+		t.Fatalf("unexpected text: %q", st.Text)
+	}
+	if diff.Changed(st.Changes) || len(diff.Marks(st.Changes)) != 0 {
+		t.Fatalf("expected no changes or underline marks, got changes=%v marks=%v", st.Changes, diff.Marks(st.Changes))
+	}
+
+	// Real typo next to straight apostrophe only marks the typo, not "I'm".
+	st = Complete(prompts.Fix(), "I'm goign home.", "I’m going home.", "empty")
+	if st.Text != "I'm going home." {
+		t.Fatalf("unexpected text: %q", st.Text)
+	}
+	marks := diff.Marks(st.Changes)
+	if len(marks) != 1 || marks[0] != (diff.Range{Start: 4, End: 9}) {
+		t.Fatalf("expected only typo range [4,9], got %v", marks)
 	}
 }
