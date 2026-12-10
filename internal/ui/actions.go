@@ -87,6 +87,7 @@ func (s *State) targetLocated(opened Ticket, found bool) {
 
 func (s *State) clickedElsewhere(x, y float64) {
 	if s.Win != nil && s.Win.IsVisible() {
+		s.closePicker()
 		s.Blurred()
 	} else if !s.Capturing {
 		s.Checker.Clicked(x, y)
@@ -123,7 +124,7 @@ func (s *State) promptOptions() prompts.Options {
 }
 
 func (s *State) StartAction(action prompts.Action) {
-	s.LangPickerOpen.Set(false)
+	s.closePicker()
 	s.Draft.Source = s.SourceSig.Get()
 	t := s.T()
 	if strings.TrimSpace(s.Draft.Source) == "" {
@@ -274,7 +275,7 @@ func (s *State) streamWithRefresh(ctx context.Context, b llm.Backend, ask llm.As
 }
 
 func (s *State) SetLanguage(lang string) {
-	s.LangPickerOpen.Set(false)
+	s.closePicker()
 	s.Settings.Language = lang
 	s.save()
 	s.bump()
@@ -288,6 +289,7 @@ func (s *State) ToggleFavourite(lang string) {
 }
 
 func (s *State) SetStyle(st prompts.Style) {
+	s.closePicker()
 	s.Settings.RewriteStyle = st
 	s.save()
 	s.bump()

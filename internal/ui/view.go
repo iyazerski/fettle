@@ -5,6 +5,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/iyazerski/fettle/internal/appinfo"
@@ -17,12 +18,8 @@ func (st *State) View() {
 		if st.shortcutRecording {
 			return
 		}
-		if st.LangPickerOpen.Peek() {
-			st.LangPickerOpen.Set(false)
-			return
-		}
-		if st.StylePickerOpen.Peek() {
-			st.StylePickerOpen.Set(false)
+		if st.pickerWin != nil {
+			st.closePicker()
 			return
 		}
 		if st.Page == PageSettings {
@@ -98,23 +95,13 @@ func (st *State) View() {
 	ui.Watch(st.Tick.Get, func(_, _ int) {
 		st.syncWindowHeight(root.Size().Peek().Height)
 	})
-	ui.Watch(st.LangPickerOpen.Get, func(_, _ bool) {
-		st.syncWindowHeight(root.Size().Peek().Height)
-	})
-	ui.Watch(st.StylePickerOpen.Get, func(_, _ bool) {
-		st.syncWindowHeight(root.Size().Peek().Height)
-	})
 }
 
 func (st *State) syncWindowHeight(contentH float32) {
 	if contentH <= 0 {
 		return
 	}
-	extra := 0
-	if st.LangPickerOpen.Peek() || st.StylePickerOpen.Peek() {
-		extra = languagesMaxH + 40
-	}
-	st.resizeToContent(int(math.Ceil(float64(contentH))) + extra)
+	st.resizeToContent(int(math.Ceil(float64(contentH))))
 }
 
 func (st *State) headerView(lead func(), title string, tools func()) {
@@ -338,24 +325,95 @@ func (st *State) translateControl() {
 				s.Hover(s.TextColor(s.Palette.Text)),
 			).
 			OnClick(func() {
-				st.LangPickerOpen.Set(!st.LangPickerOpen.Peek())
-				st.bump()
+				st.togglePicker(pickerLanguage, anchor, 240, 240, languagesMaxH+10, st.languageListView)
 			}).
 			Children(func() {
 				ui.Text(t.Language(st.Settings.Language)).Style(s.FontSize(12.5))
 				ui.Icon(iconChevDn).Style(s.Size(11))
 			})
 	})
+}
 
-	ui.Popover(anchor, st.LangPickerOpen, func(panel ui.Element) {
-		panel.Style(
-			s.Padding(4),
-			s.Radius(10),
-			s.Width(240),
-			s.Background(s.Palette.Background),
-			border(1, s.Palette.Border),
-		)
-		st.languageListView()
+func (st *State) closePicker() {
+	w := st.pickerWin
+	st.pickerWin = nil
+	st.pickerKind = pickerNone
+	if w != nil {
+		w.Destroy()
+	}
+}
+
+func (st *State) togglePicker(kind pickerKind, anchor ui.Element, minW, maxW, maxH int, content func()) {
+	if st.pickerKind == kind && st.pickerWin != nil {
+		st.closePicker()
+		return
+	}
+	st.closePicker()
+	if st.Win == nil {
+		return
+	}
+	b := anchor.Bounds()
+	rect := mygo.Rectangle{
+		X:      int(math.Round(float64(b.X))),
+		Y:      int(math.Round(float64(b.Y))),
+		Width:  int(math.Round(float64(b.W))),
+		Height: int(math.Round(float64(b.H))),
+	}
+	var w *mygo.Window
+	w = mygo.NewFlyout(mygo.FlyoutOptions{
+		Parent:       st.Win,
+		Anchor:       rect,
+		Placement:    mygo.PlacementBottomStart,
+		Gap:          4,
+		Width:        minW,
+		Height:       100,
+		FitContent:   true,
+		MinWidth:     minW,
+		MaxWidth:     maxW,
+		MaxHeight:    maxH,
+		Focusable:    true,
+		Hidden:       true,
+		Shadow:       true,
+		CornerRadius: 10,
+		Content: ui.View(func() {
+			st.pickerView(content)
+		}),
+	})
+	st.pickerKind = kind
+	st.pickerWin = w
+	w.OnClosed(func() {
+		if st.pickerWin == w {
+			st.pickerWin = nil
+			st.pickerKind = pickerNone
+		}
+		st.post(func() {
+			if st.pickerWin == nil && st.Win != nil && st.Win.IsVisible() && !st.Win.IsFocused() {
+				st.Blurred()
+			}
+		})
+	})
+	w.Show()
+}
+
+func (st *State) pickerView(content func()) {
+	ui.Themed(func() *ui.Theme {
+		_ = st.Tick.Get()
+		return st.activeTheme()
+	}).Style(
+		s.Width(s.Fill),
+		s.Height(s.Fill),
+		s.Padding(4),
+		s.Radius(10),
+		s.Background(s.Palette.Background),
+		s.When(func() bool {
+			_ = st.Tick.Get()
+			return !st.IsDark()
+		}, border(1, s.RGBA(0, 0, 0, 0.1))),
+	).Children(func() {
+		ui.Dynamic(func() {
+			_ = st.Tick.Get()
+			content()
+		})
 	})
 }
 
@@ -433,6 +491,7 @@ func (st *State) languageRow(name string, fav bool, t *i18n.Strings) {
 func (st *State) rewriteControl() {
 	t := st.T()
 	cur := st.Settings.RewriteStyle
+	var anchor ui.Element
 
 	ui.Row().Style(
 		s.Radius(14),
@@ -460,7 +519,7 @@ func (st *State) rewriteControl() {
 
 		ui.Box().Style(s.Size(1, 14), s.Background(s.Palette.Border))
 
-		ui.ButtonBase().
+		anchor = ui.ButtonBase().
 			Label(t.RewriteStyle).
 			Style(
 				s.Direction(s.Horizontal),
@@ -471,26 +530,44 @@ func (st *State) rewriteControl() {
 				s.TextColor(s.Palette.TextMuted),
 				s.Hover(s.TextColor(s.Palette.Text)),
 			).
-			PopoverMenuButton(func(m *ui.Menu) {
-				for _, sty := range prompts.AllStyles {
-					if sty == prompts.StyleShorter {
-						m.Separator()
-					}
-					m.Item(t.Style(sty)).
-						Checked(sty == cur).
-						OnClick(func() { st.SetStyle(sty) })
-				}
-			}, ui.PopoverMenuButtonOptions{
-				Open: st.StylePickerOpen,
-				Panel: s.Of(
-					s.Background(s.Palette.Background),
-					border(1, s.Palette.Border),
-					s.Radius(10),
-				),
+			OnClick(func() {
+				st.togglePicker(pickerStyle, anchor, 160, 240, 300, st.styleListView)
 			}).
 			Children(func() {
 				ui.Text(t.Style(cur)).Style(s.FontSize(12.5))
 				ui.Icon(iconChevDn).Style(s.Size(11))
 			})
+	})
+}
+
+func (st *State) styleListView() {
+	t := st.T()
+	cur := st.Settings.RewriteStyle
+	ui.Column().Style(
+		s.Width(s.Fill),
+		s.Gap(2),
+	).Children(func() {
+		for _, sty := range prompts.AllStyles {
+			if sty == prompts.StyleShorter {
+				ui.Box().Style(s.Size(s.Fill, 1), s.MarginY(3), s.Background(s.Palette.Border))
+			}
+			selected := sty == cur
+			ui.Row().Style(
+				s.Size(s.Fill, 28),
+				s.Padding(0, 8),
+				s.Gap(8),
+				s.Align(s.Center),
+				s.Radius(6),
+				s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).OnClick(func() {
+				st.SetStyle(sty)
+			}).Children(func() {
+				ui.Text(t.Style(sty)).Style(s.FontSize(13), s.Grow(1), s.NoWrap(true))
+				if selected {
+					ui.Icon(iconCheck).Style(s.Size(13), s.TextColor(s.Palette.Accent))
+				}
+			})
+		}
 	})
 }
