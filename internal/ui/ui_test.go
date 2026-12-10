@@ -37,6 +37,10 @@ func newTestState(t *testing.T) *State {
 	st.onMain = func(fn func()) { fn() }
 	st.copyToClipboard = func(string) {}
 	st.quitApp = func() {}
+	t.Cleanup(func() {
+		st.Draft.Cancel()
+		_ = st.Saver.Flush()
+	})
 	return st
 }
 
