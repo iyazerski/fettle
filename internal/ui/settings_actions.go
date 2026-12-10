@@ -89,8 +89,7 @@ func (s *State) OpenSettings() {
 	if s.Update.Kind == UpdateLatest {
 		s.Update = UpdateState{Kind: UpdateIdle}
 	}
-	s.LangPickerOpen.Set(false)
-	s.StylePickerOpen.Set(false)
+	s.closePicker()
 	s.Page = PageSettings
 	if s.Models.Kind == ModelsIdle {
 		s.LoadModels()

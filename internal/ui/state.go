@@ -76,6 +76,14 @@ type Origin struct {
 	Underline *Target
 }
 
+type pickerKind uint8
+
+const (
+	pickerNone pickerKind = iota
+	pickerLanguage
+	pickerStyle
+)
+
 type State struct {
 	Win          *mygo.Window
 	Tray         *mygo.Tray
@@ -125,13 +133,13 @@ type State struct {
 	AtLoginSig         *ui.Signal[bool]
 	MenuBarSig         *ui.Signal[bool]
 	UnderlineSig       *ui.Signal[bool]
-	LangPickerOpen     *ui.Signal[bool]
-	StylePickerOpen    *ui.Signal[bool]
 	DarkSig            *ui.Signal[bool]
 	Tick               *ui.Signal[int]
 	AnswerTick         *ui.Signal[int]
 	DictTick           *ui.Signal[int]
 
+	pickerKind        pickerKind
+	pickerWin         *mygo.Window
 	shortcutRecording bool
 	syncingForm       bool
 	quitting          bool
@@ -179,8 +187,6 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		AtLoginSig:         ui.NewSignal(loginitem.Enabled()),
 		MenuBarSig:         ui.NewSignal(cfg.MenuBar),
 		UnderlineSig:       ui.NewSignal(cfg.UnderlineMistakes),
-		LangPickerOpen:     ui.NewSignal(false),
-		StylePickerOpen:    ui.NewSignal(false),
 		DarkSig:            ui.NewSignal(false),
 		Tick:               ui.NewSignal(0),
 		AnswerTick:         ui.NewSignal(0),
@@ -559,8 +565,7 @@ func (s *State) Hide() {
 	s.OverWord = nil
 	s.Stop()
 	s.cancelDictation()
-	s.LangPickerOpen.Set(false)
-	s.StylePickerOpen.Set(false)
+	s.closePicker()
 	s.winVisible.Store(false)
 	if s.Win != nil {
 		s.Win.Hide()
@@ -569,7 +574,7 @@ func (s *State) Hide() {
 }
 
 func (s *State) Blurred() {
-	if s.Pinned || s.Page == PageOnboarding || s.Dict.Kind == DictationAsking || s.shortcutRecording {
+	if s.Pinned || s.Page == PageOnboarding || s.Dict.Kind == DictationAsking || s.shortcutRecording || s.pickerWin != nil {
 		return
 	}
 	s.Hide()
@@ -595,7 +600,7 @@ func (s *State) showText(origin Origin) {
 	s.Origin = origin
 	s.Stop()
 	s.Page = PageMain
-	s.LangPickerOpen.Set(false)
+	s.closePicker()
 	s.Draft.Reset(text)
 	s.SourceSig.Set(text)
 	s.bump()
@@ -635,6 +640,7 @@ func (s *State) report(msg string) {
 
 func (s *State) Quitting() {
 	s.quitting = true
+	s.closePicker()
 	s.Draft.Cancel()
 	s.cancelModels()
 	s.CancelSignIn()

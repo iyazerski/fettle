@@ -126,3 +126,48 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 		tester.Frame()
 	}
 }
+
+func TestPickerViewsRenderAndUpdateState(t *testing.T) {
+	st := newTestState(t)
+	st.Settings.Language = "English"
+	st.Settings.FavouriteLanguages = []string{"English"}
+	st.Settings.RewriteStyle = prompts.StyleFormal
+
+	langTester := mygoui.NewTester(func() {
+		st.pickerView(st.languageListView)
+	}, 240, languagesMaxH+10)
+	t.Cleanup(langTester.Close)
+	langTester.Frame()
+
+	if _, ok := langTester.Find("English"); !ok {
+		t.Fatal("expected English in language picker")
+	}
+	if _, ok := langTester.Find("Polish"); !ok {
+		t.Fatal("expected Polish in language picker")
+	}
+
+	st.ToggleFavourite("Polish")
+	langTester.Frame()
+	if !st.Settings.IsFavourite("Polish") {
+		t.Fatal("expected Polish to be marked favourite")
+	}
+
+	styleTester := mygoui.NewTester(func() {
+		st.pickerView(st.styleListView)
+	}, 200, 240)
+	t.Cleanup(styleTester.Close)
+	styleTester.Frame()
+
+	if _, ok := styleTester.Find("Formal"); !ok {
+		t.Fatal("expected Formal in style picker")
+	}
+	if _, ok := styleTester.Find("Clearer"); !ok {
+		t.Fatal("expected Clearer in style picker")
+	}
+
+	st.SetStyle(prompts.StyleClearer)
+	styleTester.Frame()
+	if st.Settings.RewriteStyle != prompts.StyleClearer {
+		t.Fatalf("expected rewrite style clearer, got %q", st.Settings.RewriteStyle)
+	}
+}
