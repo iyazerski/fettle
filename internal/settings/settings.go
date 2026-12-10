@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/iyazerski/fettle/internal/appinfo"
 	"github.com/iyazerski/fettle/internal/prompts"
@@ -151,6 +152,9 @@ type Settings struct {
 	Shortcut           string        `json:"shortcut"`
 	Appearance         Appearance    `json:"appearance"`
 	UnderlineMistakes  bool          `json:"underline_mistakes"`
+	FixRephrase        bool          `json:"fix_rephrase"`
+	FixInstructions    string        `json:"fix_instructions"`
+	CustomVocabulary   []string      `json:"custom_vocabulary"`
 	MenuBar            bool          `json:"menu_bar"`
 	AppLanguage        *string       `json:"app_language"`
 	Onboarded          bool          `json:"onboarded"`
@@ -167,6 +171,9 @@ func Default() Settings {
 		Shortcut:           appinfo.DefaultShortcut(),
 		Appearance:         AppearanceSystem,
 		UnderlineMistakes:  false,
+		FixRephrase:        true,
+		FixInstructions:    "",
+		CustomVocabulary:   []string{},
 		MenuBar:            true,
 		AppLanguage:        nil,
 		Onboarded:          false,
@@ -177,6 +184,7 @@ func (s Settings) Clone() Settings {
 	cp := s
 	cp.Credentials = s.Credentials.Clone()
 	cp.FavouriteLanguages = slices.Clone(s.FavouriteLanguages)
+	cp.CustomVocabulary = slices.Clone(s.CustomVocabulary)
 	if s.AppLanguage != nil {
 		v := *s.AppLanguage
 		cp.AppLanguage = &v
@@ -211,6 +219,9 @@ func Load(path string) Settings {
 	}
 	if s.FavouriteLanguages == nil {
 		s.FavouriteLanguages = []string{}
+	}
+	if s.CustomVocabulary == nil {
+		s.CustomVocabulary = []string{}
 	}
 	return s
 }
@@ -312,4 +323,40 @@ func (s Settings) PartitionLanguages() (favourites, rest []string) {
 		}
 	}
 	return favourites, rest
+}
+
+// AddVocabulary parses comma- or newline-separated terms and prepends any new
+// entries (deduplicated case-insensitively).
+func (s *Settings) AddVocabulary(raw string) bool {
+	parts := strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == '\n' || r == '\r'
+	})
+	var added []string
+	for _, p := range parts {
+		word := strings.TrimSpace(p)
+		if word == "" {
+			continue
+		}
+		if slices.ContainsFunc(s.CustomVocabulary, func(existing string) bool {
+			return strings.EqualFold(existing, word)
+		}) || slices.ContainsFunc(added, func(existing string) bool {
+			return strings.EqualFold(existing, word)
+		}) {
+			continue
+		}
+		added = append(added, strings.Clone(word))
+	}
+	if len(added) == 0 {
+		return false
+	}
+	s.CustomVocabulary = append(added, s.CustomVocabulary...)
+	return true
+}
+
+func (s *Settings) RemoveVocabulary(word string) bool {
+	before := len(s.CustomVocabulary)
+	s.CustomVocabulary = slices.DeleteFunc(s.CustomVocabulary, func(w string) bool {
+		return w == word
+	})
+	return len(s.CustomVocabulary) != before
 }

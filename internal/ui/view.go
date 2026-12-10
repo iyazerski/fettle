@@ -66,8 +66,14 @@ func (st *State) View() {
 	}).Style(
 		s.Width(s.Fill),
 		s.Radius(16),
-		s.Padding(14),
-		s.Gap(12),
+		s.When(func() bool {
+			_ = st.Tick.Get()
+			return st.Page != PageSettings
+		}, s.Padding(14), s.Gap(12)),
+		s.When(func() bool {
+			_ = st.Tick.Get()
+			return st.Page == PageSettings
+		}, s.Padding(0), s.Gap(0)),
 		s.When(func() bool {
 			_ = st.Tick.Get()
 			return !st.IsDark()
@@ -88,6 +94,9 @@ func (st *State) View() {
 
 	ui.Watch(root.Size().Get, func(sz, _ ui.Size) {
 		st.syncWindowHeight(sz.Height)
+	})
+	ui.Watch(st.Tick.Get, func(_, _ int) {
+		st.syncWindowHeight(root.Size().Peek().Height)
 	})
 	ui.Watch(st.LangPickerOpen.Get, func(_, _ bool) {
 		st.syncWindowHeight(root.Size().Peek().Height)

@@ -73,6 +73,10 @@ func (s *State) OpenSettings() {
 	s.ProviderIdx.Set(providerIndex(s.Settings.Provider))
 	s.AppearanceIdx.Set(appearanceIndex(s.Settings.Appearance))
 	s.ReasoningSig.Set(s.Settings.ReasoningEnabled)
+	s.FixRephraseSig.Set(s.Settings.FixRephrase)
+	s.FixInstructionsSig.Set(s.Settings.FixInstructions)
+	s.VocabInputSig.Set("")
+	s.VocabFilterSig.Set("")
 	s.MenuBarSig.Set(s.Settings.MenuBar)
 	s.UnderlineSig.Set(s.Settings.UnderlineMistakes)
 	s.APIBaseSig.Set(s.Settings.APIBase)
@@ -93,6 +97,20 @@ func (s *State) OpenSettings() {
 	}
 	s.bump()
 	s.Show()
+}
+
+func (s *State) OpenSettingsTab(tab SettingsTab) {
+	s.SettingsTab = tab
+	s.OpenSettings()
+}
+
+func (s *State) SelectSettingsTab(tab SettingsTab) {
+	if s.SettingsTab == tab {
+		return
+	}
+	s.SettingsTab = tab
+	s.FormError = ""
+	s.bump()
 }
 
 func (s *State) Back() {
@@ -291,7 +309,7 @@ func (s *State) SignIn() {
 				s.bump()
 				s.Show()
 			} else {
-				s.OpenSettings()
+				s.OpenSettingsTab(SettingsModel)
 			}
 		})
 	}()
@@ -351,6 +369,50 @@ func (s *State) ToggleUnderlines(on bool) {
 	s.applyUnderlines()
 	s.save()
 	s.bump()
+}
+
+func (s *State) ToggleFixRephrase(on bool) {
+	if s.syncingForm || s.Settings.FixRephrase == on {
+		return
+	}
+	s.Settings.FixRephrase = on
+	s.Checker.Forget()
+	s.save()
+	s.bump()
+}
+
+func (s *State) FixInstructionsEdited() {
+	if s.syncingForm {
+		return
+	}
+	next := s.FixInstructionsSig.Peek()
+	if s.Settings.FixInstructions == next {
+		return
+	}
+	s.Settings.FixInstructions = next
+	s.Checker.Forget()
+	s.save()
+}
+
+func (s *State) AddVocabulary() {
+	raw := s.VocabInputSig.Peek()
+	if strings.TrimSpace(raw) == "" {
+		return
+	}
+	s.VocabInputSig.Set("")
+	if s.Settings.AddVocabulary(raw) {
+		s.Checker.Forget()
+		s.save()
+		s.bump()
+	}
+}
+
+func (s *State) RemoveVocabulary(word string) {
+	if s.Settings.RemoveVocabulary(word) {
+		s.Checker.Forget()
+		s.save()
+		s.bump()
+	}
 }
 
 func (s *State) AllowAccessibility() {
