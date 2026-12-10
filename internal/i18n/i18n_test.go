@@ -1,6 +1,9 @@
 package i18n
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestFromPreferred(t *testing.T) {
 	cases := []struct {
@@ -24,8 +27,22 @@ func TestFromPreferred(t *testing.T) {
 func TestAllLocalesPopulatedAndSort(t *testing.T) {
 	for _, l := range All {
 		s := l.Strings()
-		if s.Fix == "" || s.Translate == "" || s.Rewrite == "" || s.Languages[0] == "" || s.Languages[39] == "" {
-			t.Fatalf("locale %q has empty required strings", l)
+		v := reflect.ValueOf(s).Elem()
+		typ := v.Type()
+		for i := range v.NumField() {
+			f := v.Field(i)
+			switch f.Kind() {
+			case reflect.String:
+				if f.String() == "" {
+					t.Fatalf("locale %q has empty field %s", l, typ.Field(i).Name)
+				}
+			case reflect.Array:
+				for j := range f.Len() {
+					if f.Index(j).String() == "" {
+						t.Fatalf("locale %q has empty %s[%d]", l, typ.Field(i).Name, j)
+					}
+				}
+			}
 		}
 	}
 	langs := []string{"Vietnamese", "Arabic", "German", "Amharic"}

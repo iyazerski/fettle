@@ -197,7 +197,7 @@ func (s *State) finishDictation(tk Ticket) {
 	s.bumpDict()
 
 	ask := llm.Ask{
-		System: prompts.Dictation(),
+		System: prompts.Dictation(s.Settings.CustomVocabulary),
 		Text:   words,
 		Model:  model,
 		Effort: llm.EffortFor(s.Settings.ReasoningEnabled),

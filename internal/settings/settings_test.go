@@ -23,6 +23,9 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 	s.Provider = ProviderAPI
 	s.APIModel = "gpt-x"
 	s.ReasoningEnabled = true
+	s.FixRephrase = false
+	s.FixInstructions = "Use British spelling"
+	s.AddVocabulary("Fettle, mygo\nFettle")
 	s.RewriteStyle = prompts.StyleShorter
 	s.Credentials = Credentials{
 		APIKey: "sk-secret",
@@ -62,7 +65,7 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := Load(path)
-	if loaded.APIBase != "http://x" || loaded.Shortcut != appinfo.DefaultShortcut() || !loaded.MenuBar {
+	if loaded.APIBase != "http://x" || loaded.Shortcut != appinfo.DefaultShortcut() || !loaded.MenuBar || !loaded.FixRephrase || loaded.CustomVocabulary == nil {
 		t.Fatalf("partial load failed: %+v", loaded)
 	}
 
@@ -72,5 +75,22 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 	}
 	if got := Load(path); !reflect.DeepEqual(got, Default()) {
 		t.Fatalf("corrupt load: got %+v", got)
+	}
+}
+
+func TestVocabularyAddAndRemove(t *testing.T) {
+	s := Default()
+	if !s.AddVocabulary(" Fettle , mygo \n fettle ") {
+		t.Fatal("expected AddVocabulary to report change")
+	}
+	want := []string{"Fettle", "mygo"}
+	if !reflect.DeepEqual(s.CustomVocabulary, want) {
+		t.Fatalf("got %v, want %v", s.CustomVocabulary, want)
+	}
+	if s.AddVocabulary("MYGO, , ") {
+		t.Fatal("expected duplicate/blank input to report no change")
+	}
+	if !s.RemoveVocabulary("Fettle") || !reflect.DeepEqual(s.CustomVocabulary, []string{"mygo"}) {
+		t.Fatalf("after remove: %v", s.CustomVocabulary)
 	}
 }

@@ -22,8 +22,10 @@ import (
 
 const (
 	panelWidth    = 560
+	settingsWidth = 640
 	panelMinWidth = 480
 	panelMinH     = 140
+	settingsMinH  = 440
 	panelMaxH     = 760
 	topMargin     = 120.0
 	wordGap       = 6.0
@@ -39,6 +41,16 @@ const (
 	PageMain PageKind = iota
 	PageSettings
 	PageOnboarding
+)
+
+type SettingsTab uint8
+
+const (
+	SettingsWriting SettingsTab = iota
+	SettingsVocabulary
+	SettingsModel
+	SettingsGeneral
+	SettingsAbout
 )
 
 type OnboardingStep int
@@ -80,39 +92,45 @@ type State struct {
 	AskedAccess  bool
 	Pinned       bool
 
-	Page      PageKind
-	Step      OnboardingStep
-	Draft     Draft
-	Dict      DictationState
-	Models    ModelsState
-	Login     LoginState
-	Update    UpdateState
-	FormError string
+	Page        PageKind
+	SettingsTab SettingsTab
+	Step        OnboardingStep
+	Draft       Draft
+	Dict        DictationState
+	Models      ModelsState
+	Login       LoginState
+	Update      UpdateState
+	FormError   string
 
 	RegisteredShortcut string
 	Capturing          bool
 	OverWord           *native.Rect
 	Origin             Origin
+	LastWidth          int
 	LastHeight         int
 
 	// Reactive signals driving MyGo UI bindings.
-	SourceSig       *ui.Signal[string]
-	ShowChangesSig  *ui.Signal[bool]
-	APIBaseSig      *ui.Signal[string]
-	APIKeySig       *ui.Signal[string]
-	ShortcutSig     *ui.Signal[ui.KeyShortcut]
-	ProviderIdx     *ui.Signal[int]
-	AppearanceIdx   *ui.Signal[int]
-	ReasoningSig    *ui.Signal[bool]
-	AtLoginSig      *ui.Signal[bool]
-	MenuBarSig      *ui.Signal[bool]
-	UnderlineSig    *ui.Signal[bool]
-	LangPickerOpen  *ui.Signal[bool]
-	StylePickerOpen *ui.Signal[bool]
-	DarkSig         *ui.Signal[bool]
-	Tick            *ui.Signal[int]
-	AnswerTick      *ui.Signal[int]
-	DictTick        *ui.Signal[int]
+	SourceSig          *ui.Signal[string]
+	ShowChangesSig     *ui.Signal[bool]
+	APIBaseSig         *ui.Signal[string]
+	APIKeySig          *ui.Signal[string]
+	ShortcutSig        *ui.Signal[ui.KeyShortcut]
+	ProviderIdx        *ui.Signal[int]
+	AppearanceIdx      *ui.Signal[int]
+	ReasoningSig       *ui.Signal[bool]
+	FixRephraseSig     *ui.Signal[bool]
+	FixInstructionsSig *ui.Signal[string]
+	VocabInputSig      *ui.Signal[string]
+	VocabFilterSig     *ui.Signal[string]
+	AtLoginSig         *ui.Signal[bool]
+	MenuBarSig         *ui.Signal[bool]
+	UnderlineSig       *ui.Signal[bool]
+	LangPickerOpen     *ui.Signal[bool]
+	StylePickerOpen    *ui.Signal[bool]
+	DarkSig            *ui.Signal[bool]
+	Tick               *ui.Signal[int]
+	AnswerTick         *ui.Signal[int]
+	DictTick           *ui.Signal[int]
 
 	shortcutRecording bool
 	syncingForm       bool
@@ -135,35 +153,40 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 	sysLoc := i18n.FromPreferred(native.PreferredLanguages())
 
 	s := &State{
-		HTTP:            llm.NewHTTPClient(),
-		OnDevice:        onDevice,
-		Settings:        cfg,
-		SettingsPath:    cfgPath,
-		SystemLocale:    sysLoc,
-		OnDeviceStat:    onDevice.Availability(),
-		Trusted:         native.AccessibilityTrusted(),
-		Page:            PageMain,
-		Step:            StepWelcome,
-		Draft:           NewDraft(),
-		SourceSig:       ui.NewSignal(""),
-		ShowChangesSig:  ui.NewSignal(true),
-		APIBaseSig:      ui.NewSignal(cfg.APIBase),
-		APIKeySig:       ui.NewSignal(cfg.Credentials.APIKey),
-		ShortcutSig:     ui.NewSignal(sc),
-		ProviderIdx:     ui.NewSignal(providerIndex(cfg.Provider)),
-		AppearanceIdx:   ui.NewSignal(appearanceIndex(cfg.Appearance)),
-		ReasoningSig:    ui.NewSignal(cfg.ReasoningEnabled),
-		AtLoginSig:      ui.NewSignal(loginitem.Enabled()),
-		MenuBarSig:      ui.NewSignal(cfg.MenuBar),
-		UnderlineSig:    ui.NewSignal(cfg.UnderlineMistakes),
-		LangPickerOpen:  ui.NewSignal(false),
-		StylePickerOpen: ui.NewSignal(false),
-		DarkSig:         ui.NewSignal(false),
-		Tick:            ui.NewSignal(0),
-		AnswerTick:      ui.NewSignal(0),
-		DictTick:        ui.NewSignal(0),
-		onMain:          mygo.RunOnMain,
-		copyToClipboard: func(text string) { mygo.Clipboard.WriteText(text) },
+		HTTP:               llm.NewHTTPClient(),
+		OnDevice:           onDevice,
+		Settings:           cfg,
+		SettingsPath:       cfgPath,
+		SystemLocale:       sysLoc,
+		OnDeviceStat:       onDevice.Availability(),
+		Trusted:            native.AccessibilityTrusted(),
+		Page:               PageMain,
+		SettingsTab:        SettingsWriting,
+		Step:               StepWelcome,
+		Draft:              NewDraft(),
+		SourceSig:          ui.NewSignal(""),
+		ShowChangesSig:     ui.NewSignal(true),
+		APIBaseSig:         ui.NewSignal(cfg.APIBase),
+		APIKeySig:          ui.NewSignal(cfg.Credentials.APIKey),
+		ShortcutSig:        ui.NewSignal(sc),
+		ProviderIdx:        ui.NewSignal(providerIndex(cfg.Provider)),
+		AppearanceIdx:      ui.NewSignal(appearanceIndex(cfg.Appearance)),
+		ReasoningSig:       ui.NewSignal(cfg.ReasoningEnabled),
+		FixRephraseSig:     ui.NewSignal(cfg.FixRephrase),
+		FixInstructionsSig: ui.NewSignal(cfg.FixInstructions),
+		VocabInputSig:      ui.NewSignal(""),
+		VocabFilterSig:     ui.NewSignal(""),
+		AtLoginSig:         ui.NewSignal(loginitem.Enabled()),
+		MenuBarSig:         ui.NewSignal(cfg.MenuBar),
+		UnderlineSig:       ui.NewSignal(cfg.UnderlineMistakes),
+		LangPickerOpen:     ui.NewSignal(false),
+		StylePickerOpen:    ui.NewSignal(false),
+		DarkSig:            ui.NewSignal(false),
+		Tick:               ui.NewSignal(0),
+		AnswerTick:         ui.NewSignal(0),
+		DictTick:           ui.NewSignal(0),
+		onMain:             mygo.RunOnMain,
+		copyToClipboard:    func(text string) { mygo.Clipboard.WriteText(text) },
 	}
 	s.quitApp = func() {
 		s.quitting = true
@@ -232,10 +255,15 @@ func (s *State) Started(background bool) {
 }
 
 func (s *State) CreateWindow() *mygo.Window {
+	initW := s.windowWidth()
+	initH := 220
+	if s.Page == PageSettings {
+		initH = settingsMinH
+	}
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title:         appinfo.Name(),
-		Width:         panelWidth,
-		Height:        220,
+		Width:         initW,
+		Height:        initH,
 		MinWidth:      panelMinWidth,
 		MaxWidth:      700,
 		MinHeight:     panelMinH,
@@ -277,28 +305,37 @@ func (s *State) place(fn func()) {
 	fn()
 }
 
+func (s *State) windowWidth() int {
+	if s.Page == PageSettings {
+		return settingsWidth
+	}
+	return panelWidth
+}
+
 func (s *State) resizeToContent(h int) {
 	if s.Win == nil {
 		return
 	}
+	w := s.windowWidth()
 	clamped := max(panelMinH, min(panelMaxH, h))
-	if clamped == s.LastHeight {
+	if clamped == s.LastHeight && w == s.LastWidth {
 		return
 	}
 	s.LastHeight = clamped
+	s.LastWidth = w
 	s.place(func() {
 		if s.OverWord != nil {
-			if x, y, ok := native.OverWord(*s.OverWord, panelWidth, float64(clamped), wordGap); ok {
+			if x, y, ok := native.OverWord(*s.OverWord, float64(w), float64(clamped), wordGap); ok {
 				s.Win.SetContentBounds(mygo.Rectangle{
 					X:      int(x),
 					Y:      int(y),
-					Width:  panelWidth,
+					Width:  w,
 					Height: clamped,
 				})
 				return
 			}
 		}
-		s.Win.SetContentSize(panelWidth, clamped)
+		s.Win.SetContentSize(w, clamped)
 	})
 }
 
@@ -462,7 +499,7 @@ func (s *State) Summon() {
 	}
 	s.setTrusted(native.AccessibilityTrusted())
 	if !s.Trusted {
-		s.OpenSettings()
+		s.OpenSettingsTab(SettingsGeneral)
 		s.FormError = s.T().AccessibilityNeeded
 		s.bump()
 		return
@@ -494,6 +531,7 @@ func (s *State) Show() {
 	}
 	s.place(func() {
 		if !s.Win.IsVisible() {
+			w := float64(s.windowWidth())
 			var x, y float64
 			var ok bool
 			if s.OverWord != nil {
@@ -501,9 +539,9 @@ func (s *State) Show() {
 				if h == 0 {
 					h = 220
 				}
-				x, y, ok = native.OverWord(*s.OverWord, panelWidth, float64(h), wordGap)
+				x, y, ok = native.OverWord(*s.OverWord, w, float64(h), wordGap)
 			} else {
-				x, y, ok = native.TopCenterUnderPointer(panelWidth, topMargin)
+				x, y, ok = native.TopCenterUnderPointer(w, topMargin)
 			}
 			if ok {
 				s.Win.SetPosition(int(x), int(y))

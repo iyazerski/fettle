@@ -248,6 +248,28 @@ type Strings struct {
 	OpenFettle          string
 	Underline           string
 	UnderlineHint       string
+	Writing             string
+	Vocabulary          string
+	CustomVocabulary    string
+	About               string
+	FixRephrase         string
+	FixRephraseHint     string
+	FixModeNatural      string
+	FixModeStrict       string
+	ExtraRules          string
+	Optional            string
+	ExtraRulesExample   string
+	VocabHint           string
+	VocabPlaceholder    string
+	VocabFilter         string
+	VocabEmpty          string
+	VocabNoMatches      string
+	Add                 string
+	RemoveWord          string
+	MoreWords           string
+	Author              string
+	License             string
+	SourceCode          string
 	StartAtLogin        string
 	MenuBar             string
 	Accessibility       string

@@ -113,6 +113,15 @@ func (s *State) underlineOpened(target Target, fix *Fix) {
 
 // --- LLM Actions & Streaming ---
 
+func (s *State) promptOptions() prompts.Options {
+	return prompts.Options{
+		Language:     s.Settings.Language,
+		Rephrase:     s.Settings.FixRephrase,
+		Vocabulary:   s.Settings.CustomVocabulary,
+		Instructions: s.Settings.FixInstructions,
+	}
+}
+
 func (s *State) StartAction(action prompts.Action) {
 	s.LangPickerOpen.Set(false)
 	s.Draft.Source = s.SourceSig.Get()
@@ -132,7 +141,7 @@ func (s *State) StartAction(action prompts.Action) {
 		return
 	}
 	ask := llm.Ask{
-		System: prompts.System(action, s.Settings.Language),
+		System: prompts.System(action, s.promptOptions()),
 		Text:   s.Draft.Source,
 		Model:  model,
 		Effort: llm.EffortFor(s.Settings.ReasoningEnabled),
@@ -200,7 +209,7 @@ func (s *State) proofread(c Check) {
 		return
 	}
 	ask := llm.Ask{
-		System: prompts.System(prompts.Fix(), ""),
+		System: prompts.System(prompts.Fix(), s.promptOptions()),
 		Text:   c.Text,
 		Model:  model,
 		Effort: llm.EffortFor(s.Settings.ReasoningEnabled),

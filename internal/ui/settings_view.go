@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -19,7 +21,8 @@ const (
 	licenseURL = "https://github.com/iyazerski/fettle/blob/main/LICENSE"
 	noticesURL = "https://github.com/iyazerski/fettle/blob/main/THIRD_PARTY_LICENSES.md"
 
-	settingsLabelW = 136
+	settingsSidebarW = 172
+	settingsLabelW   = 104
 )
 
 // onSignalChange invokes fn only when read() changes after initial mount.
@@ -37,147 +40,534 @@ func onSignalChange[T comparable](read func() T, fn func(T)) {
 }
 
 func (st *State) settingsView() {
-	t := st.T()
-	st.headerView(
-		func() { iconBtn(iconBack, t.Back, false, func() { st.Back() }) },
-		t.Settings,
-		nil,
-	)
-
-	if st.FormError != "" {
-		noteView(st.FormError, true)
-	}
-
-	ui.Column().Style(
+	ui.Row().Style(
 		s.Width(s.Fill),
-		s.MaxHeight(panelMaxH-80),
-		s.Overflow(s.Scroll),
-		s.Gap(8),
+		s.MinHeight(settingsMinH),
+		s.Align(s.Stretch),
 	).Children(func() {
-		sectionHeader(t.Model)
-		settingsGroup(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
-				seg := ui.Segmented(st.ProviderIdx, t.OnDevice, t.ChatGPTPlan, "API").FillEqually()
-				seg.Style(s.Width(s.Fill))
-				onSignalChange(st.ProviderIdx.Get, func(idx int) {
-					if idx >= 0 && idx < len(settings.AllProviders) {
-						st.SetProvider(settings.AllProviders[idx])
-					}
-				})
-				switch st.Settings.Provider {
-				case settings.ProviderOnDevice:
-					st.onDeviceStatusView()
-				case settings.ProviderChatGPT:
-					st.chatGPTStatusView()
-				}
-			})
-
-			if st.Settings.Provider == settings.ProviderAPI {
-				dividerView()
-				wideRow(t.APIURL, func() {
-					inp := ui.TextInput(st.APIBaseSig).
-						Placeholder(settings.DefaultAPIBase).
-						OnChange(func() { st.APIEdited() })
-					inp.Style(s.Width(s.Fill))
-				})
-				dividerView()
-				wideRow(t.APIKey, func() {
-					inp := ui.TextInput(st.APIKeySig).
-						Password(true).
-						Placeholder(t.APIKeyPlaceholder).
-						OnChange(func() { st.APIEdited() })
-					inp.Style(s.Width(s.Fill))
-				})
-			}
-
-			if curModel, needsModel := st.Settings.Model(); needsModel {
-				if _, miss := llm.BackendOf(st.Settings, st.OnDevice); miss.Kind == llm.MissingNone {
-					dividerView()
-					st.modelRow(curModel)
-				}
-			}
-
-			if st.Settings.Provider != settings.ProviderOnDevice {
-				dividerView()
-				compactRow(t.Reasoning, t.ReasoningHint, func() {
-					ui.Switch(st.ReasoningSig, "").OnClick(func() {
-						st.SetReasoning(st.ReasoningSig.Peek())
-					})
-				})
-			}
-		})
-
-		sectionHeader(t.General)
-		settingsGroup(func() {
-			wideRow(t.Appearance, func() {
-				seg := ui.Segmented(st.AppearanceIdx, t.Appearances[0], t.Appearances[1], t.Appearances[2]).FillEqually()
-				seg.Style(s.Width(s.Fill))
-				onSignalChange(st.AppearanceIdx.Get, func(idx int) {
-					if idx >= 0 && idx < len(settings.AllAppearances) {
-						st.SetAppearance(settings.AllAppearances[idx])
-					}
-				})
-			})
-			dividerView()
-			wideRow(t.AppLanguage, func() {
-				st.appLanguageControl()
-			})
-			dividerView()
-			wideRow(t.Shortcut, func() {
-				rec := ui.ShortcutRecorder(st.ShortcutSig).
-					Label(t.OpenFettle).
-					OnRecording(func(r bool) {
-						st.shortcutRecording = r
-					})
-				rec.Style(s.Width(s.Fill))
-				onSignalChange(st.ShortcutSig.Get, func(sc ui.KeyShortcut) {
-					if !st.syncingForm {
-						st.ChangeShortcut(sc)
-					}
-				})
-			})
-			dividerView()
-			compactRow(t.StartAtLogin, "", func() {
-				ui.Switch(st.AtLoginSig, "").OnClick(func() {
-					st.ToggleAtLogin(st.AtLoginSig.Peek())
-				})
-			})
-			dividerView()
-			compactRow(t.MenuBar, "", func() {
-				ui.Switch(st.MenuBarSig, "").OnClick(func() {
-					st.ToggleMenuBar(st.MenuBarSig.Peek())
-				})
-			})
-			dividerView()
-			compactRow(t.Underline, t.UnderlineHint, func() {
-				ui.Switch(st.UnderlineSig, "").OnClick(func() {
-					st.ToggleUnderlines(st.UnderlineSig.Peek())
-				})
-			})
-			dividerView()
-			compactRow(t.Accessibility, "", func() {
-				st.accessibilityControl()
-			})
-		})
-
-		ui.Column().Style(s.Width(s.Fill), s.PaddingTop(4)).Children(func() {
-			settingsGroup(func() {
-				st.aboutRow()
-			})
-		})
-
-		st.creditsRow()
+		st.settingsSidebar()
+		ui.Box().Style(s.Width(1), s.Background(s.Palette.Border))
+		st.settingsContent()
 	})
 }
 
-func sectionHeader(label string) {
-	ui.Text(label).Style(
-		s.FontSize(11.5),
-		s.FontWeight(s.Weight(600)),
+func (st *State) sidebarBg() s.Color {
+	if st.IsDark() {
+		return s.Hex("#19191e")
+	}
+	return s.Hex("#f6f6f8")
+}
+
+func (st *State) accentSoftBg() s.Color {
+	if st.IsDark() {
+		return s.RGBA(21, 129, 149, 0.18)
+	}
+	return s.RGBA(12, 105, 122, 0.12)
+}
+
+func (st *State) pillBg() s.Color {
+	if st.IsDark() {
+		return s.RGBA(255, 255, 255, 0.065)
+	}
+	return s.RGBA(0, 0, 0, 0.055)
+}
+
+func (st *State) settingsSidebar() {
+	t := st.T()
+	fixSub := t.FixModeStrict
+	if st.Settings.FixRephrase {
+		fixSub = t.FixModeNatural
+	}
+	modelSub := t.OnDevice
+	if cur, ok := st.Settings.Model(); ok {
+		if cur != "" {
+			modelSub = cur
+		} else if st.Settings.Provider == settings.ProviderChatGPT {
+			modelSub = t.ChatGPTPlan
+		} else {
+			modelSub = "API"
+		}
+	}
+	_, _, miss := llm.BackendWithModel(st.Settings, st.OnDevice)
+	modelReady := miss.Kind == llm.MissingNone
+
+	ui.Column().Style(
+		s.Width(settingsSidebarW),
+		s.NoShrink(true),
+		s.Background(st.sidebarBg()),
+		s.Radius(16, 0, 0, 16),
+		s.Padding(12, 9, 10, 9),
+		s.Gap(10),
+	).Children(func() {
+		ui.Row().DragWindow().Style(
+			s.Width(s.Fill),
+			s.Align(s.Center),
+			s.Gap(6),
+			s.Padding(0, 2),
+		).Children(func() {
+			iconBtn(iconBack, t.Back, false, func() { st.Back() })
+			ui.Text(t.Settings).Style(s.FontSize(13.5), s.FontWeight(s.Weight(600)))
+		})
+
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Grow(1)).Children(func() {
+			st.sidebarItem(SettingsWriting, iconNib, t.Writing, fixSub, "", s.Transparent)
+			st.sidebarItem(SettingsVocabulary, iconBook, t.Vocabulary, "", strconv.Itoa(len(st.Settings.CustomVocabulary)), s.Transparent)
+
+			modelDot := s.Transparent
+			if modelReady {
+				modelDot = s.Hex("#22c55e")
+			}
+			st.sidebarItem(SettingsModel, iconCPU, t.Model, modelSub, "", modelDot)
+
+			genDot := s.Transparent
+			if !st.Trusted {
+				genDot = s.Hex("#f59e0b")
+			}
+			st.sidebarItem(SettingsGeneral, iconSliders, t.General, "", "", genDot)
+		})
+
+		dividerView()
+
+		aboutDot := s.Transparent
+		if st.Update.Kind == UpdateAvailable {
+			aboutDot = s.Palette.Accent
+		}
+		st.sidebarItem(
+			SettingsAbout,
+			iconInfo,
+			t.About,
+			fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version),
+			"",
+			aboutDot,
+		)
+	})
+}
+
+func (st *State) sidebarItem(tab SettingsTab, ic *ui.SVG, label, sub, badge string, dot s.Color) {
+	active := st.SettingsTab == tab
+	row := ui.Row().Style(
+		s.Width(s.Fill),
+		s.Padding(7, 9),
+		s.Gap(8),
+		s.Align(s.Center),
+		s.Radius(8),
+		s.Cursor(s.CursorPointer),
+	).OnClick(func() {
+		st.SelectSettingsTab(tab)
+	})
+
+	if active {
+		row.Style(s.Background(st.accentSoftBg()))
+	} else {
+		row.Style(s.Hover(s.Background(s.Palette.SurfaceHover)))
+	}
+
+	row.Children(func() {
+		iconColor := s.Palette.TextMuted
+		labelColor := s.Palette.TextMuted
+		if active {
+			iconColor = s.Palette.Accent
+			labelColor = s.Palette.Text
+		}
+		ui.Icon(ic).Style(s.Size(14), s.TextColor(iconColor), s.NoShrink(true))
+
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(label).Style(
+				s.FontSize(12.5),
+				s.FontWeight(s.Medium),
+				s.TextColor(labelColor),
+				s.SingleLine(true),
+				s.Ellipsis("…"),
+			)
+			if sub != "" {
+				ui.Text(sub).Style(
+					s.FontSize(10.5),
+					s.TextColor(s.Palette.TextMuted),
+					s.SingleLine(true),
+					s.Ellipsis("…"),
+				)
+			}
+		})
+
+		if badge != "" {
+			ui.Box().Style(
+				s.Padding(1, 6),
+				s.Radius(999),
+				s.Background(st.pillBg()),
+				s.NoShrink(true),
+			).Children(func() {
+				ui.Text(badge).Style(s.FontSize(10.5), s.TextColor(s.Palette.TextMuted))
+			})
+		}
+
+		if dot != s.Transparent {
+			ui.Box().Style(s.Size(6), s.Radius(999), s.Background(dot), s.NoShrink(true))
+		}
+	})
+}
+
+func (st *State) settingsPageTitle() string {
+	t := st.T()
+	switch st.SettingsTab {
+	case SettingsWriting:
+		return t.Writing
+	case SettingsVocabulary:
+		return t.CustomVocabulary
+	case SettingsModel:
+		return t.Model
+	case SettingsGeneral:
+		return t.General
+	case SettingsAbout:
+		return t.About
+	default:
+		return t.Settings
+	}
+}
+
+func (st *State) settingsContent() {
+	ui.Column().Style(
+		s.Grow(1),
+		s.MinWidth(0),
+		s.Padding(12, 14, 14, 14),
+		s.Gap(10),
+	).Children(func() {
+		st.headerView(nil, st.settingsPageTitle(), nil)
+
+		if st.FormError != "" {
+			noteView(st.FormError, true)
+		}
+
+		ui.Column().Style(
+			s.Width(s.Fill),
+			s.MaxHeight(panelMaxH-64),
+			s.Overflow(s.Scroll),
+			s.Gap(10),
+		).Children(func() {
+			switch st.SettingsTab {
+			case SettingsWriting:
+				st.writingSettingsPane()
+			case SettingsVocabulary:
+				st.vocabularySettingsPane()
+			case SettingsModel:
+				st.modelSettingsPane()
+			case SettingsGeneral:
+				st.generalSettingsPane()
+			case SettingsAbout:
+				st.aboutSettingsPane()
+			}
+		})
+	})
+}
+
+func (st *State) writingSettingsPane() {
+	t := st.T()
+	settingsGroup(func() {
+		compactRow(t.FixRephrase, t.FixRephraseHint, func() {
+			ui.Switch(st.FixRephraseSig, "").OnClick(func() {
+				st.ToggleFixRephrase(st.FixRephraseSig.Peek())
+			})
+		})
+		dividerView()
+		compactRow(t.Underline, t.UnderlineHint, func() {
+			ui.Switch(st.UnderlineSig, "").OnClick(func() {
+				st.ToggleUnderlines(st.UnderlineSig.Peek())
+			})
+		})
+		dividerView()
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Padding(9, 12),
+			s.Gap(12),
+			s.Align(s.Center),
+		).Children(func() {
+			ui.Column().Style(s.Width(settingsLabelW), s.NoShrink(true), s.Gap(1)).Children(func() {
+				ui.Text(t.ExtraRules).Style(s.FontSize(13))
+				ui.Text(t.Optional).Style(s.FontSize(10.5), s.TextColor(s.Palette.TextMuted))
+			})
+			ui.Row().Style(s.Grow(1), s.Align(s.Center)).Children(func() {
+				inp := ui.TextInput(st.FixInstructionsSig).
+					Placeholder(t.ExtraRulesExample).
+					OnChange(func() { st.FixInstructionsEdited() })
+				inp.Style(s.Width(s.Fill))
+			})
+		})
+	})
+
+	vocabPreview := t.VocabEmpty
+	if n := len(st.Settings.CustomVocabulary); n > 0 {
+		shown := min(n, 4)
+		vocabPreview = strings.Join(st.Settings.CustomVocabulary[:shown], ", ")
+		if n > shown {
+			vocabPreview += " " + i18n.Fill(t.MoreWords, n-shown)
+		}
+	}
+
+	settingsGroup(func() {
+		ui.Row().Style(
+			s.Width(s.Fill),
+			s.Padding(10, 12),
+			s.Gap(10),
+			s.Radius(10),
+			s.Align(s.Center),
+			s.Cursor(s.CursorPointer),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+		).OnClick(func() {
+			st.SelectSettingsTab(SettingsVocabulary)
+		}).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				ui.Text(t.CustomVocabulary).Style(s.FontSize(13))
+				ui.Text(vocabPreview).Style(
+					s.FontSize(11.5),
+					s.TextColor(s.Palette.TextMuted),
+					s.SingleLine(true),
+					s.Ellipsis("…"),
+				)
+			})
+			ui.Box().Style(
+				s.Padding(1, 7),
+				s.Radius(999),
+				s.Background(st.pillBg()),
+				s.NoShrink(true),
+			).Children(func() {
+				ui.Text(strconv.Itoa(len(st.Settings.CustomVocabulary))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
+			})
+			ui.Icon(iconChevRt).Style(s.Size(14), s.TextColor(s.Palette.TextMuted), s.NoShrink(true))
+		})
+	})
+}
+
+func (st *State) vocabularySettingsPane() {
+	t := st.T()
+	settingsGroup(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
+			ui.Text(t.VocabHint).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+
+			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+				inp := ui.TextInput(st.VocabInputSig).
+					Placeholder(t.VocabPlaceholder).
+					OnSubmit(func() { st.AddVocabulary() })
+				inp.Style(s.Grow(1))
+				ui.PrimaryButton(t.Add).
+					Style(s.Radius(8), s.Padding(5, 12)).
+					OnClick(func() { st.AddVocabulary() })
+			})
+
+			if len(st.Settings.CustomVocabulary) > 6 {
+				inp := ui.TextInput(st.VocabFilterSig).
+					Placeholder(t.VocabFilter)
+				inp.Style(s.Width(s.Fill))
+			}
+
+			ui.Dynamic(func() {
+				filter := strings.ToLower(strings.TrimSpace(st.VocabFilterSig.Get()))
+				words := st.Settings.CustomVocabulary
+				if filter != "" {
+					var filtered []string
+					for _, w := range words {
+						if strings.Contains(strings.ToLower(w), filter) {
+							filtered = append(filtered, w)
+						}
+					}
+					words = filtered
+				}
+
+				if len(words) == 0 {
+					msg := t.VocabEmpty
+					if len(st.Settings.CustomVocabulary) > 0 {
+						msg = t.VocabNoMatches
+					}
+					ui.Text(msg).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.PaddingY(4))
+					return
+				}
+
+				ui.Column().Style(
+					s.Width(s.Fill),
+					s.MaxHeight(220),
+					s.Overflow(s.Scroll),
+				).Children(func() {
+					ui.Row().Style(
+						s.Width(s.Fill),
+						s.Wrap(true),
+						s.Gap(6),
+					).Children(func() {
+						for _, word := range words {
+							st.vocabChip(word)
+						}
+					})
+				})
+			})
+		})
+	})
+}
+
+func (st *State) vocabChip(word string) {
+	t := st.T()
+	ui.Row().Style(
+		s.Padding(3, 5, 3, 10),
+		s.Gap(4),
+		s.Align(s.Center),
+		s.Radius(999),
+		s.Background(st.pillBg()),
+		border(1, s.Palette.Border),
+	).Children(func() {
+		ui.Text(word).Style(s.FontSize(12))
+		ui.Button("").
+			Label(i18n.Fill(t.RemoveWord, word)).
+			Style(
+				s.Size(16),
+				s.Padding(0),
+				s.Radius(999),
+				s.Background(s.Transparent),
+				border(0, s.Transparent),
+				s.Justify(s.Center),
+				s.Align(s.Center),
+				s.Hover(s.Background(s.Palette.SurfaceHover)),
+			).
+			OnClick(func() { st.RemoveVocabulary(word) }).
+			Children(func() {
+				ui.Icon(iconClose).Style(s.Size(10), s.TextColor(s.Palette.TextMuted))
+			})
+	})
+}
+
+func (st *State) modelSettingsPane() {
+	t := st.T()
+	settingsGroup(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
+			seg := ui.Segmented(st.ProviderIdx, t.OnDevice, t.ChatGPTPlan, "API").FillEqually()
+			seg.Style(s.Width(s.Fill))
+			onSignalChange(st.ProviderIdx.Get, func(idx int) {
+				if idx >= 0 && idx < len(settings.AllProviders) {
+					st.SetProvider(settings.AllProviders[idx])
+				}
+			})
+			switch st.Settings.Provider {
+			case settings.ProviderOnDevice:
+				st.onDeviceStatusView()
+			case settings.ProviderChatGPT:
+				st.chatGPTStatusView()
+			}
+		})
+
+		if st.Settings.Provider == settings.ProviderAPI {
+			dividerView()
+			wideRow(t.APIURL, func() {
+				inp := ui.TextInput(st.APIBaseSig).
+					Placeholder(settings.DefaultAPIBase).
+					OnChange(func() { st.APIEdited() })
+				inp.Style(s.Width(s.Fill))
+			})
+			dividerView()
+			wideRow(t.APIKey, func() {
+				inp := ui.TextInput(st.APIKeySig).
+					Password(true).
+					Placeholder(t.APIKeyPlaceholder).
+					OnChange(func() { st.APIEdited() })
+				inp.Style(s.Width(s.Fill))
+			})
+		}
+
+		if curModel, needsModel := st.Settings.Model(); needsModel {
+			if _, miss := llm.BackendOf(st.Settings, st.OnDevice); miss.Kind == llm.MissingNone {
+				dividerView()
+				st.modelRow(curModel)
+			}
+		}
+
+		if st.Settings.Provider != settings.ProviderOnDevice {
+			dividerView()
+			compactRow(t.Reasoning, t.ReasoningHint, func() {
+				ui.Switch(st.ReasoningSig, "").OnClick(func() {
+					st.SetReasoning(st.ReasoningSig.Peek())
+				})
+			})
+		}
+	})
+}
+
+func (st *State) generalSettingsPane() {
+	t := st.T()
+	settingsGroup(func() {
+		wideRow(t.Appearance, func() {
+			seg := ui.Segmented(st.AppearanceIdx, t.Appearances[0], t.Appearances[1], t.Appearances[2]).FillEqually()
+			seg.Style(s.Width(s.Fill))
+			onSignalChange(st.AppearanceIdx.Get, func(idx int) {
+				if idx >= 0 && idx < len(settings.AllAppearances) {
+					st.SetAppearance(settings.AllAppearances[idx])
+				}
+			})
+		})
+		dividerView()
+		wideRow(t.AppLanguage, func() {
+			st.appLanguageControl()
+		})
+		dividerView()
+		wideRow(t.Shortcut, func() {
+			rec := ui.ShortcutRecorder(st.ShortcutSig).
+				Label(t.OpenFettle).
+				OnRecording(func(r bool) {
+					st.shortcutRecording = r
+				})
+			rec.Style(s.Width(s.Fill))
+			onSignalChange(st.ShortcutSig.Get, func(sc ui.KeyShortcut) {
+				if !st.syncingForm {
+					st.ChangeShortcut(sc)
+				}
+			})
+		})
+		dividerView()
+		compactRow(t.StartAtLogin, "", func() {
+			ui.Switch(st.AtLoginSig, "").OnClick(func() {
+				st.ToggleAtLogin(st.AtLoginSig.Peek())
+			})
+		})
+		dividerView()
+		compactRow(t.MenuBar, "", func() {
+			ui.Switch(st.MenuBarSig, "").OnClick(func() {
+				st.ToggleMenuBar(st.MenuBarSig.Peek())
+			})
+		})
+		dividerView()
+		compactRow(t.Accessibility, "", func() {
+			st.accessibilityControl()
+		})
+	})
+}
+
+func (st *State) aboutSettingsPane() {
+	t := st.T()
+	settingsGroup(func() {
+		st.aboutRow()
+	})
+	settingsGroup(func() {
+		compactRow(t.Author, "", func() {
+			linkText(authorName, authorURL, t.BuyCoffee)
+		})
+		dividerView()
+		compactRow(t.License, "", func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
+				linkText(t.MITLicense, licenseURL, "")
+				ui.Text("·").Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+				linkText(t.Notices, noticesURL, "")
+			})
+		})
+		dividerView()
+		compactRow(t.SourceCode, "", func() {
+			linkText("GitHub", repoURL, "")
+		})
+	})
+}
+
+func linkText(label, url, tip string) {
+	el := ui.Text(label).Style(
+		s.FontSize(12.5),
 		s.TextColor(s.Palette.TextMuted),
-		s.PaddingLeft(4),
-		s.PaddingTop(4),
-	)
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.TextColor(s.Palette.Text)),
+	).OnClick(func() { native.OpenURL(url) })
+	if tip != "" {
+		el.Tooltip(tip)
+	}
 }
 
 func settingsGroup(content func()) {
@@ -196,7 +586,7 @@ func wideRow(label string, control func()) {
 		s.Gap(12),
 		s.Align(s.Center),
 	).Children(func() {
-		ui.Text(label).Style(s.Width(settingsLabelW), s.FontSize(13))
+		ui.Text(label).Style(s.Width(settingsLabelW), s.NoShrink(true), s.FontSize(13))
 		ui.Row().Style(s.Grow(1), s.Align(s.Center)).Children(control)
 	})
 }
@@ -342,10 +732,22 @@ func (st *State) accessibilityControl() {
 
 func (st *State) aboutRow() {
 	t := st.T()
-	ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(8)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Box().Style(
+				s.Size(38),
+				s.Radius(10),
+				s.Background(st.accentSoftBg()),
+				border(1, s.RGBA(21, 129, 149, 0.3)),
+				s.Justify(s.Center),
+				s.Align(s.Center),
+				s.NoShrink(true),
+			).Children(func() {
+				ui.Icon(appIcon()).Style(s.Size(19), s.TextColor(s.Palette.Accent))
+			})
+
 			ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-				ui.Text(fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version)).Style(s.FontSize(13), s.FontWeight(s.Medium))
+				ui.Text(fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version)).Style(s.FontSize(13.5), s.FontWeight(s.Weight(600)))
 				switch st.Update.Kind {
 				case UpdateChecking:
 					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -364,7 +766,9 @@ func (st *State) aboutRow() {
 					})
 				}
 			})
+		})
 
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			switch st.Update.Kind {
 			case UpdateIdle, UpdateFailed, UpdateLatest:
 				ui.Button(t.CheckUpdates).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.CheckUpdate() })
@@ -385,33 +789,5 @@ func (st *State) aboutRow() {
 		if st.Update.Kind == UpdateFailed && st.Update.Err != "" {
 			noteView(st.Update.Err, true)
 		}
-	})
-}
-
-func (st *State) creditsRow() {
-	t := st.T()
-	faint := func(txt string) {
-		ui.Text(txt).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
-	}
-	link := func(txt, url, tip string) {
-		el := ui.Text(txt).Style(
-			s.FontSize(11.5),
-			s.TextColor(s.Palette.TextMuted),
-			s.Cursor(s.CursorPointer),
-			s.Hover(s.TextColor(s.Palette.Text)),
-		).OnClick(func() { native.OpenURL(url) })
-		if tip != "" {
-			el.Tooltip(tip)
-		}
-	}
-	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Align(s.Center), s.Gap(5), s.PaddingTop(4)).Children(func() {
-		faint(t.MadeBy)
-		link(authorName, authorURL, t.BuyCoffee)
-		faint("·")
-		link(t.MITLicense, licenseURL, "")
-		faint("·")
-		link(t.Notices, noticesURL, "")
-		faint("·")
-		link("GitHub", repoURL, "")
 	})
 }
