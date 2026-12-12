@@ -35,9 +35,10 @@ type Fix struct {
 }
 
 type Check struct {
-	ID    uint64
-	Units []uint16
-	Text  string
+	Context context.Context
+	ID      uint64
+	Units   []uint16
+	Text    string
 }
 
 type Target struct {
@@ -49,8 +50,7 @@ type Target struct {
 type checkerCmdKind uint8
 
 const (
-	cmdAsking checkerCmdKind = iota
-	cmdFinished
+	cmdFinished checkerCmdKind = iota
 	cmdSkip
 	cmdForget
 	cmdLearn
@@ -63,7 +63,6 @@ const (
 type checkerCmd struct {
 	kind   checkerCmdKind
 	id     uint64
-	cancel context.CancelFunc
 	units  []uint16
 	fix    *Fix
 	opened Ticket
@@ -92,21 +91,19 @@ type checkerWorkerHandle struct {
 	done  chan struct{}
 }
 
-func (h *checkerWorkerHandle) send(cmd checkerCmd) {
+func (h *checkerWorkerHandle) send(cmd checkerCmd) bool {
 	select {
 	case h.cmds <- cmd:
-		if h.waker != nil {
-			h.waker.Wake()
-		}
+		h.waker.Wake()
+		return true
 	default:
+		return false
 	}
 }
 
 func (h *checkerWorkerHandle) signalStop() {
 	close(h.stop)
-	if h.waker != nil {
-		h.waker.Wake()
-	}
+	h.waker.Wake()
 }
 
 func (c *Checker) Start(cb checkerCallbacks) {
@@ -156,17 +153,14 @@ func (c *Checker) Stop() {
 }
 
 func (c *Checker) Quit() {
-	if c.running != nil {
-		h := c.running
-		c.running = nil
-		h.signalStop()
+	h := c.running
+	c.Stop()
+	if h != nil {
 		select {
 		case <-h.done:
 		case <-time.After(checkerQuitWait):
 		}
 	}
-	native.StopClickMonitor()
-	native.HideUnderlines()
 }
 
 func (c *Checker) Show(id uint64, lines []native.Line) {
@@ -181,12 +175,6 @@ func (c *Checker) Clicked(x, y float64) {
 	}
 	if line, ok := native.HitUnderline(x, y); ok {
 		c.running.send(checkerCmd{kind: cmdOpen, line: line})
-	}
-}
-
-func (c *Checker) Asking(id uint64, cancel context.CancelFunc) {
-	if c.running != nil {
-		c.running.send(checkerCmd{kind: cmdAsking, id: id, cancel: cancel})
 	}
 }
 
@@ -227,8 +215,7 @@ func (c *Checker) Locate(target Target) bool {
 	if c.running == nil {
 		return false
 	}
-	c.running.send(checkerCmd{kind: cmdLocate, opened: target.Opened})
-	return true
+	return c.running.send(checkerCmd{kind: cmdLocate, opened: target.Opened})
 }
 
 func (c *Checker) Replace(text string) {

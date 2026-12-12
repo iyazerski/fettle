@@ -202,6 +202,9 @@ func (s *State) Stop() {
 }
 
 func (s *State) proofread(c Check) {
+	if s.Checker.running == nil || c.Context.Err() != nil {
+		return
+	}
 	backend, model, miss := llm.BackendWithModel(s.Settings, s.OnDevice)
 	if miss.Kind != llm.MissingNone {
 		s.Checker.Skip(c.ID)
@@ -213,12 +216,9 @@ func (s *State) proofread(c Check) {
 		Model:  model,
 		Effort: llm.EffortFor(s.Settings.ReasoningEnabled),
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	s.Checker.Asking(c.ID, cancel)
 	go func() {
-		defer cancel()
 		var out strings.Builder
-		err := s.streamWithRefresh(ctx, backend, ask, func(d string) { out.WriteString(d) })
+		err := s.streamWithRefresh(c.Context, backend, ask, func(d string) { out.WriteString(d) })
 		var fix *Fix
 		if err != nil {
 			if !errors.Is(err, context.Canceled) {
