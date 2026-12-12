@@ -169,7 +169,6 @@ func (s *State) SetProvider(p settings.Provider) {
 	}
 	s.Settings.Provider = p
 	s.ProviderIdx.Set(providerIndex(p))
-	s.cancelModels()
 	s.Checker.Forget()
 	s.save()
 	s.LoadModels()
@@ -240,6 +239,7 @@ func (s *State) cancelModels() {
 }
 
 func (s *State) LoadModels() {
+	s.cancelModels()
 	if _, ok := s.Settings.Model(); !ok {
 		return
 	}
@@ -247,9 +247,8 @@ func (s *State) LoadModels() {
 	if miss.Kind != llm.MissingNone {
 		return
 	}
-	s.cancelModels()
 	tk := NewTicket()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	s.Models = ModelsState{Kind: ModelsLoading, Ticket: tk, Cancel: cancel}
 	s.bump()
 
@@ -324,6 +323,7 @@ func (s *State) CancelSignIn() {
 
 func (s *State) SignOut() {
 	s.Settings.Credentials.ChatGPT = nil
+	s.Checker.Forget()
 	s.cancelModels()
 	s.save()
 	s.bump()
@@ -480,12 +480,10 @@ func (s *State) InstallUpdate() {
 		defer cancel()
 		appPath, err := update.Install(ctx, s.HTTP, ver, native.ExchangePaths)
 		s.post(func() {
-			if err != nil {
-				s.Update = UpdateState{Kind: UpdateFailed, Err: i18n.Fill(s.T().UpdateFailed, err.Error())}
-				s.bump()
-				return
+			if err == nil {
+				err = update.Relaunch(appPath)
 			}
-			if err := update.Relaunch(appPath); err != nil {
+			if err != nil {
 				s.Update = UpdateState{Kind: UpdateFailed, Err: i18n.Fill(s.T().UpdateFailed, err.Error())}
 				s.bump()
 				return

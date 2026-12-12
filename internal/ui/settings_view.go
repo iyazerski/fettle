@@ -28,14 +28,12 @@ const (
 // onSignalChange invokes fn only when read() changes after initial mount.
 func onSignalChange[T comparable](read func() T, fn func(T)) {
 	mounted := false
-	ui.Watch(read, func(v, prev T) {
+	ui.Watch(read, func(v, _ T) {
 		if !mounted {
 			mounted = true
 			return
 		}
-		if v != prev {
-			fn(v)
-		}
+		fn(v)
 	})
 }
 
@@ -352,7 +350,7 @@ func (st *State) vocabularySettingsPane() {
 					OnClick(func() { st.AddVocabulary() })
 			})
 
-			if len(st.Settings.CustomVocabulary) > 6 {
+			if len(st.Settings.CustomVocabulary) > 6 || st.VocabFilterSig.Peek() != "" {
 				inp := ui.TextInput(st.VocabFilterSig).
 					Placeholder(t.VocabFilter)
 				inp.Style(s.Width(s.Fill))
