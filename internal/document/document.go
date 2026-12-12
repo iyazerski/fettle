@@ -77,9 +77,15 @@ func (d *Document) Edit(newText []uint16) (int, bool) {
 
 	kept := d.mistakes[:0]
 	for _, m := range d.mistakes {
-		if !ed.overlaps(m) {
-			kept = append(kept, ed.mapRange(m))
+		if ed.overlaps(m) {
+			continue
 		}
+		if m.Start >= ed.oldEnd {
+			delta := ed.newEnd - ed.oldEnd
+			m.Start += delta
+			m.End += delta
+		}
+		kept = append(kept, m)
 	}
 	d.mistakes = kept
 
