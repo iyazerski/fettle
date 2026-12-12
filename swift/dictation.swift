@@ -110,6 +110,7 @@ public func fettle_dictation_start(
 
     let input = session.engine.inputNode
     let format = input.outputFormat(forBus: 0)
+    guard format.channelCount > 0, format.sampleRate > 0 else { return 3 }
     let req = session.request
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
         req.append(buffer)
@@ -118,7 +119,25 @@ public func fettle_dictation_start(
         }
     }
 
-    let finishSession = {
+    session.engine.prepare()
+    do {
+        try session.engine.start()
+    } catch {
+        session.cancel()
+        withUTF8Bytes(error.localizedDescription) { ptr, count in
+            onError(reqID, ptr, count)
+        }
+        return 4
+    }
+
+    dictationLock.lock()
+    let prev = activeDictation
+    activeDictation = session
+    dictationLock.unlock()
+    prev?.cancel()
+
+    let finishSession = { [weak session] in
+        guard let session else { return }
         session.stop()
         dictationLock.lock()
         if activeDictation === session {
@@ -149,23 +168,6 @@ public func fettle_dictation_start(
             }
         }
     })
-
-    session.engine.prepare()
-    do {
-        try session.engine.start()
-    } catch {
-        session.cancel()
-        withUTF8Bytes(error.localizedDescription) { ptr, count in
-            onError(reqID, ptr, count)
-        }
-        return 4
-    }
-
-    dictationLock.lock()
-    let prev = activeDictation
-    activeDictation = session
-    dictationLock.unlock()
-    prev?.cancel()
     return 0
 }
 
