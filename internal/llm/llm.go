@@ -203,8 +203,8 @@ func (e refusedError) Error() string {
 }
 
 func rejectsEffort(err error) bool {
-	var r refusedError
-	if !errors.As(err, &r) {
+	r, ok := errors.AsType[refusedError](err)
+	if !ok {
 		return false
 	}
 	return r.statusCode == http.StatusBadRequest &&

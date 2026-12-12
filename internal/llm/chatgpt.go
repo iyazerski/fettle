@@ -40,16 +40,10 @@ func ChatGPTExpiring(auth *settings.ChatGptAuth) bool {
 }
 
 func ChatGPTLogin(ctx context.Context, client *http.Client, openURL func(string)) (*settings.ChatGptAuth, error) {
-	verifier, err := randomToken(32)
-	if err != nil {
-		return nil, err
-	}
+	verifier := randomToken(32)
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
-	state, err := randomToken(16)
-	if err != nil {
-		return nil, err
-	}
+	state := randomToken(16)
 
 	u, err := url.Parse(chatGPTAuthorizeURL)
 	if err != nil {
@@ -357,10 +351,8 @@ func jwtClaims(jwt string) map[string]any {
 	return m
 }
 
-func randomToken(n int) (string, error) {
+func randomToken(n int) string {
 	buf := make([]byte, n)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(buf), nil
+	rand.Read(buf)
+	return base64.RawURLEncoding.EncodeToString(buf)
 }

@@ -24,6 +24,7 @@ func TestAPIStreamsOnlyCompleteAnswers(t *testing.T) {
 		wantErr string
 	}{
 		{"data: [DONE]\n\n", ""},
+		{"data: " + strings.Repeat("x", 2<<20) + "\ndata: " + strings.Repeat("y", 2<<20) + "\n\n", "stream event too large"},
 		{"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n", ""},
 		{"data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n", "the answer was cut off (length)"},
 		{"", "the answer stopped early"},
