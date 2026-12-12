@@ -1,6 +1,7 @@
 package update
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -109,25 +110,33 @@ func Install(ctx context.Context, client *http.Client, version string, exchange 
 		return "", err
 	}
 	baseURL := fmt.Sprintf("https://github.com/%s/releases/download/v%s/%s", repo, version, asset)
-	zipData, err := downloadBytes(ctx, client, baseURL)
+	parent := filepath.Dir(appPath)
+	work, err := os.MkdirTemp(parent, ".fettle-update-*")
+	if err != nil {
+		return "", fmt.Errorf("Fettle can't write to %s: %w", parent, err)
+	}
+	defer os.RemoveAll(work)
+
+	archive := filepath.Join(work, asset)
+	file, err := os.OpenFile(archive, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return "", err
 	}
-	sumData, err := downloadBytes(ctx, client, baseURL+".sha256")
-	if err != nil {
+	digest := sha256.New()
+	err = download(ctx, client, baseURL, io.MultiWriter(file, digest), 128<<20)
+	if err := errors.Join(err, file.Close()); err != nil {
 		return "", err
 	}
-	fields := strings.Fields(string(sumData))
-	expected := ""
-	if len(fields) > 0 {
-		expected = fields[0]
+
+	var checksum bytes.Buffer
+	if err := download(ctx, client, baseURL+".sha256", &checksum, 4096); err != nil {
+		return "", err
 	}
-	digest := sha256.Sum256(zipData)
-	actual := hex.EncodeToString(digest[:])
-	if !strings.EqualFold(actual, expected) {
+	fields := strings.Fields(checksum.String())
+	if len(fields) == 0 || !strings.EqualFold(hex.EncodeToString(digest.Sum(nil)), fields[0]) {
 		return "", errors.New("the download is damaged: its checksum doesn't match")
 	}
-	if err := swapApp(appPath, zipData, exchange); err != nil {
+	if err := swapApp(appPath, work, exchange); err != nil {
 		return "", err
 	}
 	return appPath, nil
@@ -160,40 +169,36 @@ func runningApp() (string, error) {
 	return app, nil
 }
 
-func downloadBytes(ctx context.Context, client *http.Client, url string) ([]byte, error) {
+func download(ctx context.Context, client *http.Client, url string, dst io.Writer, limit int64) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("User-Agent", "fettle/"+appinfo.Version)
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("downloading %s: %w", url, err)
+		return fmt.Errorf("downloading %s: %w", url, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("downloading %s: HTTP %s", url, resp.Status)
+		return fmt.Errorf("downloading %s: HTTP %s", url, resp.Status)
 	}
-	return io.ReadAll(resp.Body)
+	n, err := io.Copy(dst, io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return fmt.Errorf("downloading %s: %w", url, err)
+	}
+	if n > limit {
+		return fmt.Errorf("download exceeds %d bytes: %s", limit, url)
+	}
+	return nil
 }
 
-func swapApp(appPath string, zipData []byte, exchange ExchangeFunc) error {
-	parent := filepath.Dir(appPath)
-	work, err := os.MkdirTemp(parent, ".fettle-update-*")
-	if err != nil {
-		return fmt.Errorf("Fettle can't write to %s: %w", parent, err)
-	}
-	defer os.RemoveAll(work)
-
-	archive := filepath.Join(work, asset)
-	if err := os.WriteFile(archive, zipData, 0o600); err != nil {
-		return err
-	}
-	if err := runCmd("/usr/bin/ditto", "-x", "-k", archive, work); err != nil {
+func swapApp(appPath, work string, exchange ExchangeFunc) error {
+	if err := runCmd("/usr/bin/ditto", "-x", "-k", filepath.Join(work, asset), work); err != nil {
 		return err
 	}
 	newApp := filepath.Join(work, "Fettle.app")
-	if info, err := os.Stat(newApp); err != nil || !info.IsDir() {
+	if info, err := os.Lstat(newApp); err != nil || !info.IsDir() {
 		return errors.New("the download has no Fettle.app")
 	}
 	if err := runCmd("/usr/bin/codesign", "--verify", "--strict", "-R", signerReq, newApp); err != nil {
