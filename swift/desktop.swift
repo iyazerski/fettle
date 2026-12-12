@@ -21,7 +21,7 @@ public func fettle_open_url(_ urlPtr: UnsafePointer<CChar>) -> Int32 {
 @_cdecl("fettle_preferred_languages")
 public func fettle_preferred_languages(_ outLen: UnsafeMutablePointer<Int>) -> UnsafeMutablePointer<UInt8>? {
     let joined = Locale.preferredLanguages.joined(separator: "\n")
-    let (ptr, len) = copyStringToHeap(joined)
+    let (ptr, len) = copyToHeap(Data(joined.utf8))
     outLen.pointee = len
     return ptr
 }

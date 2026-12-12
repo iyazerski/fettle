@@ -1,7 +1,13 @@
 import Foundation
 import Security
 
-// MARK: - Keychain
+private func keychainQuery(_ service: UnsafePointer<CChar>, _ account: UnsafePointer<CChar>) -> [String: Any] {
+    [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: String(cString: service),
+        kSecAttrAccount as String: String(cString: account),
+    ]
+}
 
 @_cdecl("fettle_keychain_set")
 public func fettle_keychain_set(
@@ -10,15 +16,9 @@ public func fettle_keychain_set(
     _ dataPtr: UnsafePointer<UInt8>?,
     _ dataLen: Int
 ) -> Int32 {
-    let service = String(cString: servicePtr)
-    let account = String(cString: accountPtr)
-    let value = (dataPtr != nil && dataLen > 0) ? Data(bytes: dataPtr!, count: dataLen) : Data()
-
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: service,
-        kSecAttrAccount as String: account,
-    ]
+    guard let dataPtr, dataLen > 0 else { return errSecParam }
+    let value = Data(bytes: dataPtr, count: dataLen)
+    let query = keychainQuery(servicePtr, accountPtr)
     let attrs: [String: Any] = [
         kSecValueData as String: value,
     ]
@@ -38,15 +38,9 @@ public func fettle_keychain_get(
     _ outLen: UnsafeMutablePointer<Int>,
     _ outStatus: UnsafeMutablePointer<Int32>
 ) -> UnsafeMutablePointer<UInt8>? {
-    let service = String(cString: servicePtr)
-    let account = String(cString: accountPtr)
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: service,
-        kSecAttrAccount as String: account,
-        kSecReturnData as String: true,
-        kSecMatchLimit as String: kSecMatchLimitOne,
-    ]
+    var query = keychainQuery(servicePtr, accountPtr)
+    query[kSecReturnData as String] = true
+    query[kSecMatchLimit as String] = kSecMatchLimitOne
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &item)
     outStatus.pointee = Int32(status)
@@ -64,16 +58,6 @@ public func fettle_keychain_delete(
     _ servicePtr: UnsafePointer<CChar>,
     _ accountPtr: UnsafePointer<CChar>
 ) -> Int32 {
-    let service = String(cString: servicePtr)
-    let account = String(cString: accountPtr)
-    let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: service,
-        kSecAttrAccount as String: account,
-    ]
-    let status = SecItemDelete(query as CFDictionary)
-    if status == errSecItemNotFound {
-        return 0
-    }
-    return Int32(status)
+    let query = keychainQuery(servicePtr, accountPtr)
+    return SecItemDelete(query as CFDictionary)
 }

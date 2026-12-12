@@ -10,8 +10,9 @@ func copyToHeap(_ data: Data) -> (UnsafeMutablePointer<UInt8>?, Int) {
     return (ptr, count)
 }
 
-func copyStringToHeap(_ s: String) -> (UnsafeMutablePointer<UInt8>?, Int) {
-    copyToHeap(Data(s.utf8))
+func appendString(_ buf: inout Data, _ text: String) {
+    appendU32(&buf, UInt32(text.utf8.count))
+    buf.append(contentsOf: text.utf8)
 }
 
 func withUTF8Bytes(_ s: String, _ body: (UnsafePointer<UInt8>?, Int) -> Void) {
