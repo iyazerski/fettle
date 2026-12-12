@@ -84,7 +84,8 @@ func (f *AXField) ReadUTF16(maxUnits int) ([]uint16, bool) {
 	}
 	var byteLen int
 	var ok int32
-	raw := copyAndFreeBytes(fnAXFieldReadUTF16(f.ptr, maxUnits, &byteLen, &ok), byteLen)
+	ptr := fnAXFieldReadUTF16(f.ptr, maxUnits, &byteLen, &ok)
+	raw := copyAndFreeBytes(ptr, byteLen)
 	if ok == 0 {
 		return nil, false
 	}

@@ -49,6 +49,9 @@ func (OnDevice) Stream(ctx context.Context, instructions, prompt string, onDelta
 	if err := Init(); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	id := nextReqID.Add(1)
 	req := &onDeviceReq{
 		onDelta: onDelta,
@@ -122,13 +125,7 @@ func SaveCredentials(next, prev settings.Credentials) error {
 		}
 	}
 	if next.APIKey != prev.APIKey {
-		var data []byte
-		if next.APIKey != "" {
-			data = []byte(next.APIKey)
-		}
-		if err := keychainWrite(keychainAccountAPIKey, data); err != nil {
-			return err
-		}
+		return keychainWrite(keychainAccountAPIKey, []byte(next.APIKey))
 	}
 	return nil
 }
@@ -192,7 +189,8 @@ func PreferredLanguages() []string {
 		return nil
 	}
 	var n int
-	raw := copyAndFreeBytes(fnPreferredLanguages(&n), n)
+	ptr := fnPreferredLanguages(&n)
+	raw := copyAndFreeBytes(ptr, n)
 	if len(raw) == 0 {
 		return nil
 	}
