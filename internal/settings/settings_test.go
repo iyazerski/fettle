@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,7 +61,6 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 		t.Fatalf("round-trip mismatch:\n got: %+v\nwant: %+v", got, want)
 	}
 
-	// Partial JSON keeps defaults for omitted fields.
 	if err := os.WriteFile(path, []byte(`{"provider":"api","api_base":"http://x"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,6 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 		t.Fatalf("partial load failed: %+v", loaded)
 	}
 
-	// Corrupt JSON falls back to defaults.
 	if err := os.WriteFile(path, []byte("not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -80,17 +79,18 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 
 func TestVocabularyAddAndRemove(t *testing.T) {
 	s := Default()
-	if !s.AddVocabulary(" Fettle , mygo \n fettle ") {
+	s.CustomVocabulary = []string{"existing"}
+	if !s.AddVocabulary(" Fettle , mygo \n fettle \r EXISTING ") {
 		t.Fatal("expected AddVocabulary to report change")
 	}
-	want := []string{"Fettle", "mygo"}
-	if !reflect.DeepEqual(s.CustomVocabulary, want) {
+	want := []string{"Fettle", "mygo", "existing"}
+	if !slices.Equal(s.CustomVocabulary, want) {
 		t.Fatalf("got %v, want %v", s.CustomVocabulary, want)
 	}
 	if s.AddVocabulary("MYGO, , ") {
 		t.Fatal("expected duplicate/blank input to report no change")
 	}
-	if !s.RemoveVocabulary("Fettle") || !reflect.DeepEqual(s.CustomVocabulary, []string{"mygo"}) {
+	if !s.RemoveVocabulary("Fettle") || !slices.Equal(s.CustomVocabulary, []string{"mygo", "existing"}) {
 		t.Fatalf("after remove: %v", s.CustomVocabulary)
 	}
 }
