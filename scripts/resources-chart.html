@@ -104,10 +104,10 @@ no Accessibility access. The landing page states these conditions under the imag
     if (mobile) document.documentElement.classList.add("mobile");
 
     const rows = [
-      { name: "Fettle",        sub: "2 processes",  ram: 48,  ramText: "48 MB",  cpu: 0.4,  cpuText: "0.4%", hero: true },
-      { name: "LanguageTool",  sub: "3 processes",  ram: 65,  ramText: "65 MB",  cpu: 3.6,  cpuText: "3.6%" },
-      { name: "ProWritingAid", sub: "4 processes",  ram: 85,  ramText: "85 MB",  cpu: 0.03, cpuText: "<0.1%" },
-      { name: "Grammarly",     sub: "22 processes", ram: 500, ramText: "500 MB", cpu: 0.6,  cpuText: "0.6%" },
+      { name: "Fettle",        sub: "2 processes",  ram: 48,  cpu: 0.4, hero: true },
+      { name: "LanguageTool",  sub: "3 processes",  ram: 65,  cpu: 3.6 },
+      { name: "ProWritingAid", sub: "4 processes",  ram: 85,  cpu: 0.03 },
+      { name: "Grammarly",     sub: "22 processes", ram: 500, cpu: 0.6 },
     ];
 
     const ns = "http://www.w3.org/2000/svg";
@@ -151,8 +151,8 @@ no Accessibility access. The landing page states these conditions under the imag
       });
     }
 
-    const ram = { max: 600, ticks: [0, 200, 400, 600], fmt: String, title: "Memory (RAM)", unit: "MB", value: r => r.ram, text: r => r.ramText, labels: true };
-    const cpu = { max: 4, ticks: [0, 1, 2, 3, 4], fmt: t => t + "%", title: "Idle CPU", unit: "% of one core", value: r => r.cpu, text: r => r.cpuText, labels: true };
+    const ram = { max: 600, ticks: [0, 200, 400, 600], fmt: String, title: "Memory (RAM)", unit: "MB", value: r => r.ram, text: r => `${r.ram} MB`, labels: true };
+    const cpu = { max: 4, ticks: [0, 1, 2, 3, 4], fmt: t => t + "%", title: "Idle CPU", unit: "% of one core", value: r => r.cpu, text: r => r.cpu < 0.1 ? "<0.1%" : `${r.cpu}%`, labels: true };
     if (mobile) {
       svg.setAttribute("viewBox", `0 0 392 ${panelH * 2 + 20}`);
       panel({ ...ram, x0: 112, y0: 0, w: 210 });
