@@ -18,10 +18,10 @@ func (t *Transcript) Take(current string, pause bool) string {
 	if t.hasKept && sameWords(t.kept, current) {
 		return t.said
 	}
-	if t.said != "" && startsWithWords(current, t.said) {
-		return current
+	words := current
+	if t.said == "" || !startsWithWords(current, t.said) {
+		words = Join(t.said, current)
 	}
-	words := Join(t.said, current)
 	if pause {
 		t.kept = current
 		t.hasKept = true

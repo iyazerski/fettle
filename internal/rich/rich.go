@@ -156,13 +156,11 @@ func editHTML(data []byte, edit func([]string) bool) []byte {
 	}
 	source := string(data)
 	nodes := htmlTextNodes(source)
-	texts := make([]string, len(nodes))
 	orig := make([]string, len(nodes))
 	for i, r := range nodes {
-		decoded := html.UnescapeString(source[r.Start:r.End])
-		texts[i] = decoded
-		orig[i] = decoded
+		orig[i] = html.UnescapeString(source[r.Start:r.End])
 	}
+	texts := slices.Clone(orig)
 	if !edit(texts) {
 		return nil
 	}

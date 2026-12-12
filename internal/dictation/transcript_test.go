@@ -14,6 +14,8 @@ func TestTranscriptKeepsEachPauseOnce(t *testing.T) {
 		{"Really", false, "Nice it works Really"},
 		{"Really well", true, "Nice it works Really well"},
 		{"Really well.", false, "Nice it works Really well"},
+		{"Nice it works really well today", true, "Nice it works really well today"},
+		{"Thanks", false, "Nice it works really well today Thanks"},
 	}
 	for _, s := range steps {
 		if got := tr.Take(s.current, s.pause); got != s.want {

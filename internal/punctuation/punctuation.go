@@ -21,9 +21,10 @@ const (
 // (dashes, curly quotes/apostrophes, ellipses, non-breaking hyphens/spaces) and
 // preserves the author's straight/curly quote style on unchanged positions.
 func Restore(original, text string) string {
-	text = restoreASCII(original, text)
-	text = alignQuotes(original, text)
-	return text
+	if original == text {
+		return text
+	}
+	return alignQuotes(original, restoreASCII(original, text))
 }
 
 func restoreASCII(original, text string) string {
@@ -40,24 +41,13 @@ func restoreASCII(original, text string) string {
 		return (missingEm && r == '—') || (missingEn && r == '–')
 	}
 	needsChange := func(r rune) bool {
-		switch {
-		case isDash(r):
-			return true
-		case missingNBHyphen && r == '\u2011':
-			return true
-		case missingSingle && isCurlySingle(r):
-			return true
-		case missingDouble && isCurlyDouble(r):
-			return true
-		case missingEllipsis && r == '…':
-			return true
-		case missingNBSP && r == '\u00a0':
-			return true
-		case missingNNBSP && r == '\u202f':
-			return true
-		default:
-			return false
-		}
+		return isDash(r) ||
+			missingNBHyphen && r == '\u2011' ||
+			missingSingle && isCurlySingle(r) ||
+			missingDouble && isCurlyDouble(r) ||
+			missingEllipsis && r == '…' ||
+			missingNBSP && r == '\u00a0' ||
+			missingNNBSP && r == '\u202f'
 	}
 	if !strings.ContainsFunc(text, needsChange) {
 		return text
