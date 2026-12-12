@@ -13,13 +13,13 @@ $(NATIVE_LIB): $(wildcard swift/*.swift) scripts/build-native.sh
 	scripts/build-native.sh $(NATIVE_LIB)
 
 test: $(NATIVE_LIB)
-	CGO_ENABLED=0 go test ./...
-	go test -race ./...
+	CGO_ENABLED=0 go test -tags mygo_nowebview ./...
+	go test -tags mygo_nowebview -race ./...
 
 # Build Fettle.app and put it in $(APPS), replacing a running copy. Without
 # FETTLE_SIGN_IDENTITY it's signed ad hoc, and macOS asks for Accessibility again.
 install: $(NATIVE_LIB)
-	CGO_ENABLED=0 go build -ldflags "-s -w $(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle ./cmd/fettle
+	CGO_ENABLED=0 go build -tags mygo_nowebview -ldflags "-s -w $(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle ./cmd/fettle
 	scripts/bundle.sh $(BUILD_DIR)/fettle $(NATIVE_LIB) $(VERSION) $(BUILD_DIR)
 	-pkill -x fettle
 	rm -rf $(APPS)/Fettle.app
@@ -30,7 +30,7 @@ install: $(NATIVE_LIB)
 # settings, sign-in and shortcut (⌃⌥⇧E). It's signed with a local self-signed
 # identity, so macOS keeps its Accessibility grant across builds.
 dev: $(NATIVE_LIB)
-	CGO_ENABLED=0 go build -tags dev -ldflags "$(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle-dev ./cmd/fettle
+	CGO_ENABLED=0 go build -tags dev,mygo_nowebview -ldflags "$(LDFLAGS_BASE)" -o $(BUILD_DIR)/fettle-dev ./cmd/fettle
 	keychain="$$(scripts/dev-identity.sh)" && \
 		FETTLE_DEV=1 FETTLE_SIGN_IDENTITY="Fettle Dev" FETTLE_SIGN_KEYCHAIN="$$keychain" \
 		scripts/bundle.sh $(BUILD_DIR)/fettle-dev $(NATIVE_LIB) $(VERSION) $(BUILD_DIR)

@@ -357,14 +357,10 @@ func (s *State) applyAppearance() {
 }
 
 func (s *State) applyMenuBar() {
-	if !s.Settings.MenuBar {
-		if s.Tray != nil {
-			s.Tray.Destroy()
-			s.Tray = nil
-		}
-		return
-	}
 	if s.Tray == nil {
+		if !s.Settings.MenuBar {
+			return
+		}
 		tr, err := mygo.NewTray(mygo.TrayOptions{
 			ID:             appinfo.BundleID(),
 			Icon:           trayIconPNG(),
@@ -376,8 +372,9 @@ func (s *State) applyMenuBar() {
 			return
 		}
 		s.Tray = tr
+		s.refreshTrayMenu()
 	}
-	s.refreshTrayMenu()
+	s.Tray.SetVisible(s.Settings.MenuBar)
 }
 
 func (s *State) refreshTrayMenu() {
