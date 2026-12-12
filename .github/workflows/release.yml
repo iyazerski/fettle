@@ -82,7 +82,7 @@ jobs:
         run: |
           UNIVERSAL=1 scripts/build-native.sh build/libfettle_native.dylib
           for arch in arm64 amd64; do
-            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build \
+            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -tags mygo_nowebview \
               -ldflags "-s -w -X github.com/iyazerski/fettle/internal/appinfo.Version=$VERSION" \
               -o "build/fettle-$arch" ./cmd/fettle
           done

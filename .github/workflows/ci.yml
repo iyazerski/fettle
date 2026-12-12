@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  GOFLAGS: -tags=mygo_nowebview
+
 jobs:
   # Runs format, vet, macOS arm64 cross-compile, and all Go + UI tests on Ubuntu.
   checks:
