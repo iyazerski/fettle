@@ -9,11 +9,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   GOFLAGS: -tags=mygo_nowebview
 
 jobs:
-  # Runs format, vet, macOS arm64 cross-compile, and all Go + UI tests on Ubuntu.
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -29,7 +31,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [[ "$EVENT_NAME" == pull_request ]] &&
-            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/ assets/ .github/workflows/ci.yml; then
+            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/build-native.sh scripts/bundle.sh assets/ go.mod go.sum .github/workflows/ci.yml; then
             echo 'native=false' >> "$GITHUB_OUTPUT"
           else
             echo 'native=true' >> "$GITHUB_OUTPUT"

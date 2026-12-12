@@ -181,18 +181,6 @@ func (s Settings) Clone() Settings {
 	return cp
 }
 
-func HomeDir() string {
-	h, err := os.UserHomeDir()
-	if err != nil {
-		return os.Getenv("HOME")
-	}
-	return h
-}
-
-func DefaultPath() string {
-	return filepath.Join(HomeDir(), "Library", "Application Support", appinfo.Name(), "settings.json")
-}
-
 func Load(path string) Settings {
 	data, err := os.ReadFile(path)
 	if err != nil {

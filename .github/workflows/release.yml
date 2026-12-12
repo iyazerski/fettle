@@ -280,11 +280,11 @@ jobs:
         run: |
           sha=$(cut -d' ' -f1 dist/Fettle.zip.sha256)
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          echo "$DEPLOY_KEY" > "$RUNNER_TEMP/tap_key"
-          chmod 600 "$RUNNER_TEMP/tap_key"
+          trap 'rm -f "$RUNNER_TEMP/tap_key"' EXIT
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/tap_key")
           git clone --depth 1 git@github.com:iyazerski/homebrew-tap.git "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
-          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/; /^  depends_on arch: :arm64$/d" Casks/fettle.rb
+          sed -i -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/fettle.rb
           git diff --stat
           if ! git diff --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
