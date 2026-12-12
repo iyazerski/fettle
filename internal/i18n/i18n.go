@@ -43,67 +43,35 @@ var All = [12]Locale{
 	Korean,
 }
 
-func (l Locale) NativeName() string {
-	switch l {
-	case English:
-		return "English"
-	case Spanish:
-		return "Español"
-	case Chinese:
-		return "中文"
-	case Hindi:
-		return "हिन्दी"
-	case French:
-		return "Français"
-	case Russian:
-		return "Русский"
-	case Arabic:
-		return "العربية"
-	case Portuguese:
-		return "Português"
-	case German:
-		return "Deutsch"
-	case Japanese:
-		return "日本語"
-	case Polish:
-		return "Polski"
-	case Korean:
-		return "한국어"
-	default:
-		return "English"
-	}
+type localeInfo struct {
+	name, code string
+	text       *Strings
 }
 
-func (l Locale) code() string {
-	switch l {
-	case English:
-		return "en"
-	case Spanish:
-		return "es"
-	case Chinese:
-		return "zh"
-	case Hindi:
-		return "hi"
-	case French:
-		return "fr"
-	case Russian:
-		return "ru"
-	case Arabic:
-		return "ar"
-	case Portuguese:
-		return "pt"
-	case German:
-		return "de"
-	case Japanese:
-		return "ja"
-	case Polish:
-		return "pl"
-	case Korean:
-		return "ko"
-	default:
-		return "en"
-	}
+var locales = map[Locale]localeInfo{
+	English:    {"English", "en", &stringsEN},
+	Spanish:    {"Español", "es", &stringsES},
+	Chinese:    {"中文", "zh", &stringsZH},
+	Hindi:      {"हिन्दी", "hi", &stringsHI},
+	French:     {"Français", "fr", &stringsFR},
+	Russian:    {"Русский", "ru", &stringsRU},
+	Arabic:     {"العربية", "ar", &stringsAR},
+	Portuguese: {"Português", "pt", &stringsPT},
+	German:     {"Deutsch", "de", &stringsDE},
+	Japanese:   {"日本語", "ja", &stringsJA},
+	Polish:     {"Polski", "pl", &stringsPL},
+	Korean:     {"한국어", "ko", &stringsKO},
 }
+
+func (l Locale) info() localeInfo {
+	if info, ok := locales[l]; ok {
+		return info
+	}
+	return locales[English]
+}
+
+func (l Locale) NativeName() string { return l.info().name }
+func (l Locale) Strings() *Strings  { return l.info().text }
 
 func FromPreferred(preferred []string) Locale {
 	for _, tag := range preferred {
@@ -113,7 +81,7 @@ func FromPreferred(preferred []string) Locale {
 		}
 		code = strings.ToLower(code)
 		for _, l := range All {
-			if l.code() == code {
+			if locales[l].code == code {
 				return l
 			}
 		}
@@ -127,37 +95,6 @@ func (l Locale) SortLanguages(languages []string) {
 	slices.SortFunc(languages, func(a, b string) int {
 		return strings.Compare(strings.ToLower(t.Language(a)), strings.ToLower(t.Language(b)))
 	})
-}
-
-func (l Locale) Strings() *Strings {
-	switch l {
-	case English:
-		return &stringsEN
-	case Spanish:
-		return &stringsES
-	case Chinese:
-		return &stringsZH
-	case Hindi:
-		return &stringsHI
-	case French:
-		return &stringsFR
-	case Russian:
-		return &stringsRU
-	case Arabic:
-		return &stringsAR
-	case Portuguese:
-		return &stringsPT
-	case German:
-		return &stringsDE
-	case Japanese:
-		return &stringsJA
-	case Polish:
-		return &stringsPL
-	case Korean:
-		return &stringsKO
-	default:
-		return &stringsEN
-	}
 }
 
 type Strings struct {
