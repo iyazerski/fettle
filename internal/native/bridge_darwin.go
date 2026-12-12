@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"unsafe"
@@ -182,14 +183,6 @@ func findNativeLib() (string, error) {
 			filepath.Join(dir, "libfettle_native.dylib"),
 		)
 	}
-	if wd, err := os.Getwd(); err == nil {
-		for p := wd; ; p = filepath.Dir(p) {
-			candidates = append(candidates, filepath.Join(p, "build", "libfettle_native.dylib"))
-			if filepath.Dir(p) == p {
-				break
-			}
-		}
-	}
 	for _, c := range candidates {
 		if _, err := os.Stat(c); err == nil {
 			return c, nil
@@ -206,10 +199,7 @@ func copyAndFreeBytes(ptr *byte, length int) []byte {
 	if length <= 0 {
 		return nil
 	}
-	src := unsafe.Slice(ptr, length)
-	out := make([]byte, length)
-	copy(out, src)
-	return out
+	return slices.Clone(unsafe.Slice(ptr, length))
 }
 
 func copyString(ptr *byte, length int) string {
@@ -219,7 +209,14 @@ func copyString(ptr *byte, length int) string {
 	return strings.Clone(unsafe.String(ptr, length))
 }
 
-// --- Callback Registration (called once inside Init) ---
+func dictationHandler(id uint64) *DictationHandler {
+	dictMu.Lock()
+	defer dictMu.Unlock()
+	if dictActiveID != id {
+		return nil
+	}
+	return dictActive
+}
 
 func registerCallbacks() {
 	cbOnDeviceDelta = purego.NewCallback(func(reqID uint64, ptr *byte, length int) uintptr {
@@ -291,14 +288,9 @@ func registerCallbacks() {
 	})
 
 	cbDictWords = purego.NewCallback(func(reqID uint64, ptr *byte, length int, pause, isFinal int32) uintptr {
-		text := copyString(ptr, length)
-		dictMu.Lock()
-		h := dictActive
-		activeID := dictActiveID
-		dictMu.Unlock()
-		if h != nil && activeID == reqID {
+		if h := dictationHandler(reqID); h != nil {
 			if ptr != nil || isFinal == 0 {
-				h.OnWords(text, pause != 0)
+				h.OnWords(copyString(ptr, length), pause != 0)
 			}
 			if isFinal != 0 {
 				h.OnDone()
@@ -308,24 +300,15 @@ func registerCallbacks() {
 	})
 
 	cbDictLevel = purego.NewCallback(func(reqID uint64, level float32) uintptr {
-		dictMu.Lock()
-		h := dictActive
-		activeID := dictActiveID
-		dictMu.Unlock()
-		if h != nil && activeID == reqID {
+		if h := dictationHandler(reqID); h != nil {
 			h.OnLevel(level)
 		}
 		return 0
 	})
 
 	cbDictError = purego.NewCallback(func(reqID uint64, ptr *byte, length int) uintptr {
-		msg := copyString(ptr, length)
-		dictMu.Lock()
-		h := dictActive
-		activeID := dictActiveID
-		dictMu.Unlock()
-		if h != nil && activeID == reqID {
-			h.OnError(msg)
+		if h := dictationHandler(reqID); h != nil {
+			h.OnError(copyString(ptr, length))
 		}
 		return 0
 	})
