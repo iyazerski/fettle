@@ -79,11 +79,11 @@ func (d *Draft) Answered(action prompts.Action, st Status) {
 	d.Answer = &Answer{Action: action, Status: st}
 }
 
-func (d *Draft) Delta(run uint64, chunk string) bool {
+func (d *Draft) Progress(run uint64, text string) bool {
 	if d.Answer == nil || d.Answer.Status.Kind != StatusRunning || d.Answer.Status.Run != run {
 		return false
 	}
-	d.Answer.Status.Text += chunk
+	d.Answer.Status.Text = text
 	return true
 }
 
@@ -114,10 +114,10 @@ func (d *Draft) Result() (string, bool) {
 }
 
 func (d *Draft) Fixed() (string, bool) {
-	if d.Answer == nil || d.Answer.Action.Kind != prompts.ActionFix || d.Answer.Status.Kind != StatusDone {
+	if d.Answer == nil || d.Answer.Action.Kind != prompts.ActionFix {
 		return "", false
 	}
-	return d.Answer.Status.Text, true
+	return d.Result()
 }
 
 func (d *Draft) MarkCopied() {

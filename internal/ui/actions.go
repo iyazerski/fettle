@@ -155,8 +155,9 @@ func (s *State) StartAction(action prompts.Action) {
 		var streamed strings.Builder
 		err := s.streamWithRefresh(ctx, backend, ask, func(delta string) {
 			streamed.WriteString(delta)
+			text := streamed.String()
 			s.post(func() {
-				if s.Draft.Delta(run, delta) {
+				if s.Draft.Progress(run, text) {
 					s.bumpAnswer()
 				}
 			})

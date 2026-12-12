@@ -15,8 +15,6 @@ func onDeviceStatusMsg(t *i18n.Strings, avail llm.Availability) string {
 		return t.OnDeviceNotEligible
 	case llm.AvailabilityTurnedOff:
 		return t.OnDeviceTurnedOff
-	case llm.AvailabilityNotReady:
-		return t.OnDeviceNotReady
 	default:
 		return t.OnDeviceNotReady
 	}
@@ -30,8 +28,6 @@ func missingMsg(t *i18n.Strings, miss llm.Missing) string {
 		return t.MissingSignIn
 	case llm.MissingAPIURL:
 		return t.MissingAPIURL
-	case llm.MissingModel:
-		return t.MissingModel
 	default:
 		return t.MissingModel
 	}
