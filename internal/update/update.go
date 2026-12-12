@@ -103,7 +103,7 @@ func parseSemver(v string) ([3]int, error) {
 
 func Install(ctx context.Context, client *http.Client, version string, exchange ExchangeFunc) (string, error) {
 	if appinfo.Dev {
-		return "", errors.New("Fettle Dev doesn't update itself: rebuild it with make dev")
+		return "", fmt.Errorf("%s doesn't update itself: rebuild it with make dev", appinfo.Name())
 	}
 	appPath, err := runningApp()
 	if err != nil {
@@ -113,7 +113,7 @@ func Install(ctx context.Context, client *http.Client, version string, exchange 
 	parent := filepath.Dir(appPath)
 	work, err := os.MkdirTemp(parent, ".fettle-update-*")
 	if err != nil {
-		return "", fmt.Errorf("Fettle can't write to %s: %w", parent, err)
+		return "", fmt.Errorf("%s can't write to %s: %w", appinfo.Name(), parent, err)
 	}
 	defer os.RemoveAll(work)
 
@@ -164,7 +164,7 @@ func runningApp() (string, error) {
 	}
 	app, ok := loginitem.BundleOf(resolved)
 	if !ok {
-		return "", errors.New("Fettle isn't running from Fettle.app, so it can't update itself")
+		return "", fmt.Errorf("%s isn't running from Fettle.app, so it can't update itself", appinfo.Name())
 	}
 	return app, nil
 }
