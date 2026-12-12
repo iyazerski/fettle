@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
 	mygoui "github.com/egoist/mygo/ui"
 	"github.com/iyazerski/fettle/internal/diff"
@@ -39,9 +40,29 @@ func newTestState(t *testing.T) *State {
 	st.quitApp = func() {}
 	t.Cleanup(func() {
 		st.Draft.Cancel()
-		_ = st.Saver.Flush()
+		if err := st.Saver.Flush(); err != nil {
+			t.Error(err)
+		}
 	})
 	return st
+}
+
+func TestFlushDoesNotWaitForUIOnSaveError(t *testing.T) {
+	release := make(chan struct{})
+	defer close(release)
+	cfg := settings.Default()
+	saver := NewSaver(cfg, t.TempDir(), func(error) { <-release })
+	saver.Save(cfg)
+	done := make(chan error, 1)
+	go func() { done <- saver.Flush() }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("saved settings over a directory")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("flush blocked on the UI")
+	}
 }
 
 func TestMainViewAndClickableDiff(t *testing.T) {

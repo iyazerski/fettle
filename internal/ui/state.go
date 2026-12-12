@@ -207,11 +207,11 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 }
 
 func (s *State) post(fn func()) {
-	if s.onMain != nil {
-		s.onMain(fn)
-	} else {
-		fn()
-	}
+	s.onMain(func() {
+		if !s.quitting {
+			fn()
+		}
+	})
 }
 
 func (s *State) bump() {

@@ -107,11 +107,15 @@ func LoadCredentials() settings.Credentials {
 	return c
 }
 
-func SaveCredentials(next, prev settings.Credentials) error {
+func SaveCredentials(next settings.Credentials, prev *settings.Credentials) error {
+	chatChanged := !next.ChatGPT.Equal(prev.ChatGPT)
+	if !chatChanged && next.APIKey == prev.APIKey {
+		return nil
+	}
 	if err := Init(); err != nil {
 		return err
 	}
-	if !next.ChatGPT.Equal(prev.ChatGPT) {
+	if chatChanged {
 		var data []byte
 		if next.ChatGPT != nil {
 			var err error
@@ -123,9 +127,13 @@ func SaveCredentials(next, prev settings.Credentials) error {
 		if err := keychainWrite(keychainAccountChatGPT, data); err != nil {
 			return err
 		}
+		prev.ChatGPT = next.ChatGPT
 	}
 	if next.APIKey != prev.APIKey {
-		return keychainWrite(keychainAccountAPIKey, []byte(next.APIKey))
+		if err := keychainWrite(keychainAccountAPIKey, []byte(next.APIKey)); err != nil {
+			return err
+		}
+		prev.APIKey = next.APIKey
 	}
 	return nil
 }

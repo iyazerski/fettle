@@ -26,9 +26,7 @@ func (s *State) CopyResult() {
 	if !ok {
 		return
 	}
-	if s.copyToClipboard != nil {
-		s.copyToClipboard(text)
-	}
+	s.copyToClipboard(text)
 	s.Draft.MarkCopied()
 	s.bumpAnswer()
 }
