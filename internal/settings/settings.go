@@ -132,13 +132,6 @@ type Credentials struct {
 	APIKey  string
 }
 
-func (c Credentials) Clone() Credentials {
-	return Credentials{
-		ChatGPT: c.ChatGPT.Clone(),
-		APIKey:  c.APIKey,
-	}
-}
-
 type Settings struct {
 	Provider           Provider      `json:"provider"`
 	Credentials        Credentials   `json:"-"`
@@ -170,19 +163,15 @@ func Default() Settings {
 		RewriteStyle:       prompts.StyleFormal,
 		Shortcut:           appinfo.DefaultShortcut(),
 		Appearance:         AppearanceSystem,
-		UnderlineMistakes:  false,
 		FixRephrase:        true,
-		FixInstructions:    "",
 		CustomVocabulary:   []string{},
 		MenuBar:            true,
-		AppLanguage:        nil,
-		Onboarded:          false,
 	}
 }
 
 func (s Settings) Clone() Settings {
 	cp := s
-	cp.Credentials = s.Credentials.Clone()
+	cp.Credentials.ChatGPT = s.Credentials.ChatGPT.Clone()
 	cp.FavouriteLanguages = slices.Clone(s.FavouriteLanguages)
 	cp.CustomVocabulary = slices.Clone(s.CustomVocabulary)
 	if s.AppLanguage != nil {
@@ -190,18 +179,6 @@ func (s Settings) Clone() Settings {
 		cp.AppLanguage = &v
 	}
 	return cp
-}
-
-func HomeDir() string {
-	h, err := os.UserHomeDir()
-	if err != nil {
-		return os.Getenv("HOME")
-	}
-	return h
-}
-
-func DefaultPath() string {
-	return filepath.Join(HomeDir(), "Library", "Application Support", appinfo.Name(), "settings.json")
 }
 
 func Load(path string) Settings {
@@ -239,39 +216,24 @@ func (s Settings) Save(path string) error {
 	if err != nil {
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
-	tmpName := tmp.Name()
-	success := false
-	defer func() {
-		if !success {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
+	if err = tmp.Chmod(0o600); err == nil {
+		_, err = tmp.Write(data)
+	}
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if err = errors.Join(err, tmp.Close()); err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
 		return fmt.Errorf("writing %s: %w", path, err)
 	}
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-	success = true
 	return nil
 }
 
 func (s Settings) Model() (string, bool) {
 	switch s.Provider {
-	case ProviderOnDevice:
-		return "", false
 	case ProviderChatGPT:
 		return s.ChatGPTModel, true
 	case ProviderAPI:
@@ -282,22 +244,20 @@ func (s Settings) Model() (string, bool) {
 }
 
 func (s *Settings) SetModel(model string) bool {
+	var current *string
 	switch s.Provider {
 	case ProviderChatGPT:
-		if s.ChatGPTModel == model {
-			return false
-		}
-		s.ChatGPTModel = model
-		return true
+		current = &s.ChatGPTModel
 	case ProviderAPI:
-		if s.APIModel == model {
-			return false
-		}
-		s.APIModel = model
-		return true
+		current = &s.APIModel
 	default:
 		return false
 	}
+	if *current == model {
+		return false
+	}
+	*current = model
+	return true
 }
 
 func (s Settings) IsFavourite(lang string) bool {
@@ -325,23 +285,18 @@ func (s Settings) PartitionLanguages() (favourites, rest []string) {
 	return favourites, rest
 }
 
-// AddVocabulary parses comma- or newline-separated terms and prepends any new
-// entries (deduplicated case-insensitively).
 func (s *Settings) AddVocabulary(raw string) bool {
-	parts := strings.FieldsFunc(raw, func(r rune) bool {
+	parts := strings.FieldsFuncSeq(raw, func(r rune) bool {
 		return r == ',' || r == '\n' || r == '\r'
 	})
 	var added []string
-	for _, p := range parts {
+	for p := range parts {
 		word := strings.TrimSpace(p)
 		if word == "" {
 			continue
 		}
-		if slices.ContainsFunc(s.CustomVocabulary, func(existing string) bool {
-			return strings.EqualFold(existing, word)
-		}) || slices.ContainsFunc(added, func(existing string) bool {
-			return strings.EqualFold(existing, word)
-		}) {
+		matches := func(existing string) bool { return strings.EqualFold(existing, word) }
+		if slices.ContainsFunc(s.CustomVocabulary, matches) || slices.ContainsFunc(added, matches) {
 			continue
 		}
 		added = append(added, strings.Clone(word))

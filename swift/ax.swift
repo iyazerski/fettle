@@ -463,9 +463,7 @@ public func fettle_ax_runs_new(
 ) -> UnsafeMutableRawPointer {
     autoreleasepool {
         let f = Unmanaged<AXFieldBox>.fromOpaque(fieldPtr).takeUnretainedValue()
-        let text = (utf16Ptr != nil && utf16Len > 0)
-            ? Array(UnsafeBufferPointer(start: utf16Ptr!, count: utf16Len))
-            : [UInt16]()
+        let text = UnsafeBufferPointer(start: utf16Ptr, count: utf16Len)
         var runs: [AXRun] = []
         var cursor = 0
         var stack = axChildren(f.element)
@@ -479,28 +477,12 @@ public func fettle_ax_runs_new(
             }
             guard let str = axAttr(el, kAXValueAttribute) as? NSString else { continue }
             let n = str.length
-            guard n > 0 else { continue }
+            guard n > 0, n <= text.count - cursor else { continue }
             var units = [UInt16](repeating: 0, count: n)
             str.getCharacters(&units, range: NSRange(location: 0, length: n))
-            if cursor + n <= text.count {
-                var found: Int?
-                for i in cursor...(text.count - n) {
-                    var eq = true
-                    for j in 0..<n {
-                        if text[i + j] != units[j] {
-                            eq = false
-                            break
-                        }
-                    }
-                    if eq {
-                        found = i
-                        break
-                    }
-                }
-                if let start = found {
-                    cursor = start + n
-                    runs.append(AXRun(start: start, end: cursor, element: el))
-                }
+            if let range = text[cursor...].firstRange(of: units) {
+                cursor = range.upperBound
+                runs.append(AXRun(start: range.lowerBound, end: cursor, element: el))
             }
         }
         return Unmanaged.passRetained(AXRunsBox(runs)).toOpaque()

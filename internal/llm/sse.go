@@ -2,6 +2,7 @@ package llm
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"io"
 	"strings"
@@ -17,22 +18,23 @@ const (
 // readSSE streams SSE data events from r. EOF without an explicit sseDone
 // event is treated as a truncated answer, not success.
 func readSSE(r io.Reader, onEvent func(data string) (sseFlow, error)) error {
+	const maxEvent = 4 * 1024 * 1024
 	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	sc.Buffer(make([]byte, 0, 64*1024), maxEvent)
 
-	var dataLines []string
+	var data strings.Builder
 	flush := func() (sseFlow, error) {
-		if len(dataLines) == 0 {
+		if data.Len() == 0 {
 			return sseMore, nil
 		}
-		payload := strings.Join(dataLines, "\n")
-		dataLines = dataLines[:0]
+		payload := strings.TrimSuffix(data.String(), "\n")
+		data.Reset()
 		return onEvent(payload)
 	}
 
 	for sc.Scan() {
-		line := strings.TrimSuffix(sc.Text(), "\r")
-		if line == "" {
+		line := sc.Bytes()
+		if len(line) == 0 {
 			flow, err := flush()
 			if err != nil {
 				return err
@@ -42,13 +44,13 @@ func readSSE(r io.Reader, onEvent func(data string) (sseFlow, error)) error {
 			}
 			continue
 		}
-		if strings.HasPrefix(line, ":") {
-			continue
-		}
-		field, val, _ := strings.Cut(line, ":")
-		val = strings.TrimPrefix(val, " ")
-		if field == "data" {
-			dataLines = append(dataLines, val)
+		if field, val, _ := bytes.Cut(line, []byte(":")); string(field) == "data" {
+			val = bytes.TrimPrefix(val, []byte(" "))
+			if data.Len()+len(val) > maxEvent {
+				return errors.New("stream event too large")
+			}
+			data.Write(val)
+			data.WriteByte('\n')
 		}
 	}
 	if err := sc.Err(); err != nil {

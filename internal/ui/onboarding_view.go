@@ -18,7 +18,7 @@ func (st *State) onboardingView() {
 		if step == StepWelcome {
 			ui.Icon(appIcon()).Style(s.Size(15), s.TextColor(s.Palette.Accent))
 		} else {
-			iconBtn(iconBack, t.Back, false, func() { st.OnboardingBack() })
+			iconBtn(iconBack, t.Back, false, st.OnboardingBack)
 		}
 	}
 	dots := func() {
@@ -43,7 +43,7 @@ func (st *State) onboardingView() {
 	switch step {
 	case StepWelcome:
 		onboardingPage(t.WelcomeTitle, i18n.Fill(t.WelcomeBody, shortcutStr), nil, func() {
-			ui.PrimaryButton(t.GetStarted).Style(s.Radius(14), s.Padding(6, 14)).OnClick(func() { st.OnboardingNext() })
+			ui.PrimaryButton(t.GetStarted).Style(s.Radius(14), s.Padding(6, 14)).OnClick(st.OnboardingNext)
 		})
 	case StepModel:
 		onboardingPage(t.ModelTitle, "", func() {
@@ -53,18 +53,18 @@ func (st *State) onboardingView() {
 				st.providerChoice(settings.ProviderAPI, t.CompatibleAPI, t.APIBody)
 			})
 		}, func() {
-			ui.PrimaryButton(t.Next).Style(s.Radius(14), s.Padding(6, 14)).OnClick(func() { st.OnboardingNext() })
+			ui.PrimaryButton(t.Next).Style(s.Radius(14), s.Padding(6, 14)).OnClick(st.OnboardingNext)
 		})
 	case StepAccess:
 		onboardingPage(t.AccessTitle, t.AccessBody, func() {
 			st.accessibilityControl()
 		}, func() {
-			ui.PrimaryButton(t.Next).Style(s.Radius(14), s.Padding(6, 14)).OnClick(func() { st.OnboardingNext() })
+			ui.PrimaryButton(t.Next).Style(s.Radius(14), s.Padding(6, 14)).OnClick(st.OnboardingNext)
 		})
 	case StepDone:
 		onboardingPage(t.DoneTitle, i18n.Fill(t.DoneBody, shortcutStr), nil, func() {
-			ui.Button(t.TryIt).Style(s.Radius(14), s.Padding(6, 14)).OnClick(func() { st.TrySample() })
-			ui.PrimaryButton(t.Done).Style(s.Radius(14), s.Padding(6, 14)).OnClick(func() { st.FinishOnboarding() })
+			ui.Button(t.TryIt).Style(s.Radius(14), s.Padding(6, 14)).OnClick(st.TrySample)
+			ui.PrimaryButton(t.Done).Style(s.Radius(14), s.Padding(6, 14)).OnClick(st.FinishOnboarding)
 		})
 	}
 }
@@ -117,9 +117,9 @@ func (st *State) providerChoice(p settings.Provider, title, body string) {
 		if picked {
 			switch p {
 			case settings.ProviderOnDevice:
-				ui.Column().Style(s.Width(s.Fill), s.PaddingTop(6)).Children(func() { st.onDeviceStatusView() })
+				ui.Column().Style(s.Width(s.Fill), s.PaddingTop(6)).Children(st.onDeviceStatusView)
 			case settings.ProviderChatGPT:
-				ui.Column().Style(s.Width(s.Fill), s.PaddingTop(6)).Children(func() { st.chatGPTStatusView() })
+				ui.Column().Style(s.Width(s.Fill), s.PaddingTop(6)).Children(st.chatGPTStatusView)
 			}
 		}
 	})

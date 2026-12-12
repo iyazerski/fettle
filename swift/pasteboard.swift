@@ -80,9 +80,7 @@ public func fettle_pb_read_first_item(_ outLen: UnsafeMutablePointer<Int>) -> Un
         let pb = NSPasteboard.general
         let text = pb.string(forType: .string) ?? ""
         var buf = Data()
-        let textData = Data(text.utf8)
-        appendU32(&buf, UInt32(textData.count))
-        buf.append(textData)
+        appendString(&buf, text)
 
         var pairs: [(String, Data)] = []
         if let first = pb.pasteboardItems?.first {
@@ -94,9 +92,7 @@ public func fettle_pb_read_first_item(_ outLen: UnsafeMutablePointer<Int>) -> Un
         }
         appendU32(&buf, UInt32(pairs.count))
         for (k, d) in pairs {
-            let kd = Data(k.utf8)
-            appendU32(&buf, UInt32(kd.count))
-            buf.append(kd)
+            appendString(&buf, k)
             appendU32(&buf, UInt32(d.count))
             buf.append(d)
         }
@@ -175,9 +171,7 @@ public func fettle_rtf_extract_runs(
         var out = Data()
         appendU32(&out, UInt32(runs.count))
         for r in runs {
-            let rd = Data(r.utf8)
-            appendU32(&out, UInt32(rd.count))
-            out.append(rd)
+            appendString(&out, r)
         }
         let (ptr, len) = copyToHeap(out)
         outLen.pointee = len
@@ -210,38 +204,23 @@ public func fettle_rtf_apply_runs(
             outLen.pointee = 0
             return nil
         }
-        var texts: [String] = []
-        texts.reserveCapacity(Int(count))
+        let rebuilt = NSMutableAttributedString()
+        var pos = 0
         for _ in 0..<count {
-            guard let n = readU32(runsData, &at), at + Int(n) <= runsData.count else {
+            guard pos < attr.length, let n = readU32(runsData, &at), at + Int(n) <= runsData.count else {
                 outLen.pointee = 0
                 return nil
             }
-            texts.append(String(decoding: runsData[at..<(at + Int(n))], as: UTF8.self))
+            let text = String(decoding: runsData[at..<(at + Int(n))], as: UTF8.self)
             at += Int(n)
-        }
-
-        let nsStr = attr.string as NSString
-        var styles: [[NSAttributedString.Key: Any]] = []
-        var pos = 0
-        while pos < nsStr.length {
-            var eff = NSRange(location: 0, length: 0)
-            let dict = attr.attributes(at: pos, effectiveRange: &eff)
-            guard eff.length > 0 else { break }
-            styles.append(dict)
-            pos = eff.location + eff.length
-        }
-        guard styles.count == texts.count else {
-            outLen.pointee = 0
-            return nil
-        }
-        let rebuilt = NSMutableAttributedString()
-        for (text, style) in zip(texts, styles) {
+            var range = NSRange()
+            let style = attr.attributes(at: pos, effectiveRange: &range)
+            pos = NSMaxRange(range)
             if !text.isEmpty {
                 rebuilt.append(NSAttributedString(string: text, attributes: style))
             }
         }
-        guard let out = rebuilt.rtf(from: NSRange(location: 0, length: rebuilt.length), documentAttributes: [:]) else {
+        guard pos == attr.length, let out = rebuilt.rtf(from: NSRange(location: 0, length: rebuilt.length), documentAttributes: [:]) else {
             outLen.pointee = 0
             return nil
         }

@@ -93,7 +93,6 @@ type checkerWorker struct {
 	stop      chan struct{}
 	cb        checkerCallbacks
 	apps      *native.AXApps
-	checks    uint64
 	fixes     map[string]Fix
 	watchPID  int32
 	watch     *native.AXWatch
@@ -202,16 +201,11 @@ func (w *checkerWorker) checking(id uint64) *checkerSession {
 
 func (w *checkerWorker) take(cmd checkerCmd) {
 	switch cmd.kind {
-	case cmdAsking:
-		if s := w.checking(cmd.id); s != nil {
-			s.reqStop = cmd.cancel
-		} else if cmd.cancel != nil {
-			cmd.cancel()
-		}
 	case cmdFinished:
 		w.finished(cmd.id, cmd.units, cmd.fix)
 	case cmdSkip:
 		if s := w.checking(cmd.id); s != nil {
+			s.reqStop()
 			s.reqStop = nil
 			s.doc.Skip()
 		}
@@ -373,26 +367,19 @@ func (w *checkerWorker) underlinesIn(field *native.AXField) bool {
 }
 
 func (w *checkerWorker) finished(id uint64, units []uint16, fix *Fix) {
-	current := false
-	if w.session != nil {
-		if cid, ok := w.session.doc.Checking(); ok && cid == id {
-			current = true
-		}
-	}
 	s := w.checking(id)
 	if s == nil {
 		return
 	}
+	s.reqStop()
 	s.reqStop = nil
 	var marks []diff.Range
-	hasMarks := false
 	if fix != nil {
 		marks = diff.Marks(fix.Changes)
-		hasMarks = true
 		w.remember(units, *fix)
 	}
-	s.doc.Finish(id, marks, hasMarks)
-	if current {
+	s.doc.Finish(id, marks, fix != nil)
+	if s == w.session {
 		w.request()
 		w.draw()
 	}
@@ -448,11 +435,10 @@ func (w *checkerWorker) request() {
 		return
 	}
 	for {
-		req, ok := w.session.doc.Next(w.checks + 1)
+		req, ok := w.session.doc.Next(uint64(NewTicket()))
 		if !ok {
 			return
 		}
-		w.checks = req.ID
 		if len(req.Text) > checkerMaxPara {
 			w.session.doc.Finish(req.ID, nil, false)
 			continue
@@ -461,10 +447,13 @@ func (w *checkerWorker) request() {
 			w.session.doc.Finish(req.ID, diff.Marks(f.Changes), true)
 			continue
 		}
+		ctx, cancel := context.WithCancel(context.Background())
+		w.session.reqStop = cancel
 		w.cb.proofread(Check{
-			ID:    req.ID,
-			Units: req.Text,
-			Text:  string(utf16.Decode(req.Text)),
+			Context: ctx,
+			ID:      req.ID,
+			Units:   req.Text,
+			Text:    string(utf16.Decode(req.Text)),
 		})
 		return
 	}

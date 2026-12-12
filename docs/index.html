@@ -723,7 +723,7 @@
     </div>
 
     <div class="shot">
-      <video id="hero-demo" width="2400" height="1200" autoplay loop muted playsinline preload="auto" poster="assets/demo-light-poster.jpg" aria-label="Fettle fixing grammar in Mail, translating a Slack message into Spanish, and cleaning up voice dictation"></video>
+      <video id="hero-demo" width="2400" height="1200" loop muted playsinline preload="none" poster="assets/demo-light-poster.jpg" aria-label="Fettle fixing grammar in Mail, translating a Slack message into Spanish, and cleaning up voice dictation"></video>
     </div>
 
     <section class="section pillars-section" aria-label="Highlights">
@@ -998,20 +998,18 @@
             var resumeAt = demo.currentTime || 0;
             current = name;
             demo.poster = 'assets/demo-' + name + '-poster.jpg';
+            demo.onloadedmetadata = null;
             demo.src = 'assets/demo-' + name + '.mp4';
             if (resumeAt > 0 && !reducedMq.matches) {
-              demo.addEventListener('loadedmetadata', function onMeta() {
-                demo.removeEventListener('loadedmetadata', onMeta);
-                try { demo.currentTime = Math.min(resumeAt, demo.duration || resumeAt); } catch (e) {}
-              });
+              demo.onloadedmetadata = function () {
+                demo.currentTime = Math.min(resumeAt, demo.duration);
+              };
             }
           }
           if (reducedMq.matches) {
             demo.pause();
-            demo.removeAttribute('autoplay');
           } else {
-            var p = demo.play();
-            if (p && p.catch) p.catch(function () {});
+            demo.play().catch(function () {});
           }
         }
 
@@ -1021,14 +1019,20 @@
         reducedMq.addEventListener('change', syncDemo);
       }
 
-      document.querySelectorAll('.copy').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var label = btn.querySelector('span');
-          navigator.clipboard.writeText(document.getElementById(btn.dataset.copy).textContent).then(function () {
-            label.textContent = 'Copied';
-            setTimeout(function () { label.textContent = 'Copy'; }, 1500);
-          });
-        });
+      const copy = document.querySelector('.copy');
+      const command = document.getElementById(copy.dataset.copy);
+      const label = copy.querySelector('span');
+      let resetCopy;
+      copy.addEventListener('click', async function () {
+        clearTimeout(resetCopy);
+        try {
+          await navigator.clipboard.writeText(command.textContent);
+          label.textContent = 'Copied';
+        } catch {
+          window.getSelection().selectAllChildren(command);
+          label.textContent = 'Copy';
+        }
+        resetCopy = setTimeout(() => { label.textContent = 'Copy'; }, 1500);
       });
 
       function showVersion(tag) {
@@ -1037,15 +1041,16 @@
       }
 
       var key = 'fettle_latest_tag';
-      var cached = sessionStorage.getItem(key);
+      let cached;
+      try { cached = sessionStorage.getItem(key); } catch {}
       if (cached) return showVersion(cached);
 
       fetch('https://api.github.com/repos/iyazerski/fettle/releases/latest')
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data || !data.tag_name) return;
-          sessionStorage.setItem(key, data.tag_name);
           showVersion(data.tag_name);
+          sessionStorage.setItem(key, data.tag_name);
         })
         .catch(function () {});
     })();

@@ -73,28 +73,14 @@ func shiftRight[T comparable](ops []diffOp[T]) {
 
 func myers[T comparable](a, b []T, deadline time.Time) []diffOp[T] {
 	n, m := len(a), len(b)
-	if n == 0 {
-		out := make([]diffOp[T], m)
-		for i, v := range b {
-			out[i] = diffOp[T]{tag: tagInsert, value: v}
-		}
-		return out
-	}
-	if m == 0 {
-		out := make([]diffOp[T], n)
-		for i, v := range a {
-			out[i] = diffOp[T]{tag: tagDelete, value: v}
-		}
-		return out
-	}
-
+	const maxDepth = 4096 // Bound the triangular trace to about 64 MiB on 64-bit systems.
 	maxD := n + m
-	offset := maxD
-	v := make([]int, 2*maxD+1)
+	offset := min(maxD, maxDepth)
+	v := make([]int, 2*offset+1)
 	var trace [][]int
 
 	for d := 0; d <= maxD; d++ {
-		if d&63 == 63 && time.Now().After(deadline) {
+		if n == 0 || m == 0 || d >= maxDepth || (d&63 == 63 && time.Now().After(deadline)) {
 			// Fallback: replace all remaining tokens.
 			out := make([]diffOp[T], 0, n+m)
 			for _, x := range a {
@@ -105,7 +91,8 @@ func myers[T comparable](a, b []T, deadline time.Time) []diffOp[T] {
 			}
 			return out
 		}
-		snap := make([]int, 2*d+1)
+		// Only diagonals with the same parity as d are reachable.
+		snap := make([]int, d+1)
 		for k := -d; k <= d; k += 2 {
 			var x int
 			if k == -d || (k != d && v[offset+k-1] < v[offset+k+1]) {
@@ -119,7 +106,7 @@ func myers[T comparable](a, b []T, deadline time.Time) []diffOp[T] {
 				y++
 			}
 			v[offset+k] = x
-			snap[k+d] = x
+			snap[(k+d)/2] = x
 			if x >= n && y >= m {
 				trace = append(trace, snap)
 				return backtrack(a, b, trace)
@@ -146,7 +133,7 @@ func backtrack[T comparable](a, b []T, trace [][]int) []diffOp[T] {
 		}
 		prev := trace[d-1]
 		getPrev := func(kk int) int {
-			return prev[kk+(d-1)]
+			return prev[(kk+d-1)/2]
 		}
 		if k == -d || (k != d && getPrev(k-1) < getPrev(k+1)) {
 			prevK = k + 1

@@ -30,7 +30,7 @@ type AXFocus struct {
 
 func Init() error                                                       { return nil }
 func LoadCredentials() settings.Credentials                             { return settings.Credentials{} }
-func SaveCredentials(settings.Credentials, settings.Credentials) error  { return nil }
+func SaveCredentials(settings.Credentials, *settings.Credentials) error { return nil }
 func CopySelection() (*Copied, bool)                                    { return nil, false }
 func Paste(rich.Clip)                                                   {}
 func KeepPasteboard()                                                   {}

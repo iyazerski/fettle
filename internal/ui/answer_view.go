@@ -13,7 +13,6 @@ import (
 func (st *State) answerView(ans *Answer) {
 	t := st.T()
 	running := ans.Status.Kind == StatusRunning
-	lang := t.Language(st.Settings.Language)
 	var title string
 	var glyph *ui.SVG
 	switch ans.Action.Kind {
@@ -26,6 +25,7 @@ func (st *State) answerView(ans *Answer) {
 		}
 	case prompts.ActionTranslate:
 		glyph = iconGlobe
+		lang := t.Language(st.Settings.Language)
 		if running {
 			title = i18n.Fill(t.Translating, lang)
 		} else {
@@ -60,7 +60,7 @@ func (st *State) answerView(ans *Answer) {
 			if running {
 				ui.Button("").
 					Style(s.Background(s.Transparent), border(0, s.Transparent), s.Padding(3, 8), s.Gap(5), s.Align(s.Center), s.Hover(s.Background(s.Palette.SurfaceHover))).
-					OnClick(func() { st.Stop() }).
+					OnClick(st.Stop).
 					Children(func() {
 						ui.Icon(iconStop).Style(s.Size(12), s.TextColor(s.Palette.TextMuted))
 						ui.Text(t.Stop).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
@@ -116,7 +116,7 @@ func (st *State) answerView(ans *Answer) {
 				}
 				ui.Button("").
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
-					OnClick(func() { st.CopyResult() }).
+					OnClick(st.CopyResult).
 					Children(func() {
 						ui.Icon(copyIcon).Style(s.Size(13))
 						ui.Text(copyLabel).Style(s.FontSize(13))
@@ -125,7 +125,7 @@ func (st *State) answerView(ans *Answer) {
 				ui.PrimaryButton("").
 					Tooltip(t.ReplaceHelp).
 					Style(s.Radius(14), s.Padding(5, 12), s.Gap(6), s.Align(s.Center)).
-					OnClick(func() { st.ReplaceResult() }).
+					OnClick(st.ReplaceResult).
 					Children(func() {
 						ui.Icon(iconReplace).Style(s.Size(13))
 						ui.Text(t.Replace).Style(s.FontSize(13), s.FontWeight(s.Medium))

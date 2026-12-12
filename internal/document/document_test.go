@@ -89,6 +89,14 @@ func TestChecksOnlyEditedParagraphs(t *testing.T) {
 	}
 }
 
+func TestInsertBeforeMistake(t *testing.T) {
+	doc := New(units("xword"), func([]uint16) []Range { return []Range{{End: 5}} })
+	doc.Edit(units("🙂 xword"))
+	if got := marked(doc); !slices.Equal(got, []string{"xword"}) {
+		t.Fatalf("marked = %v", got)
+	}
+}
+
 func TestStaleCheckRechecks(t *testing.T) {
 	doc := New(units("xa\nxb"), func([]uint16) []Range { return nil })
 	doc.Edit(units("xa\nxbc"))

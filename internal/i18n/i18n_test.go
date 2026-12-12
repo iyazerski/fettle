@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +26,7 @@ func TestFromPreferred(t *testing.T) {
 }
 
 func TestAllLocalesPopulatedAndSort(t *testing.T) {
+	english := reflect.ValueOf(English.Strings()).Elem()
 	for _, l := range All {
 		s := l.Strings()
 		v := reflect.ValueOf(s).Elem()
@@ -33,6 +35,9 @@ func TestAllLocalesPopulatedAndSort(t *testing.T) {
 			f := v.Field(i)
 			switch f.Kind() {
 			case reflect.String:
+				if strings.Count(f.String(), "{}") != strings.Count(english.Field(i).String(), "{}") {
+					t.Errorf("locale %q has mismatched placeholders in %s", l, typ.Field(i).Name)
+				}
 				if f.String() == "" {
 					t.Fatalf("locale %q has empty field %s", l, typ.Field(i).Name)
 				}

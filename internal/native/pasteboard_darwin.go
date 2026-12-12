@@ -37,13 +37,6 @@ func CopySelection() (*Copied, bool) {
 
 	var before int64
 	snap := fnPBSnapshotTake(&before)
-	restored := false
-	defer func() {
-		if !restored {
-			fnPBSnapshotFree(snap)
-		}
-	}()
-
 	fnPostCmdKey(keyC)
 	start := time.Now()
 	for fnPBChangeCount() == before && time.Since(start) < copyWait {
@@ -51,12 +44,13 @@ func CopySelection() (*Copied, bool) {
 	}
 	copiedCount := fnPBChangeCount()
 	if copiedCount == before {
+		fnPBSnapshotFree(snap)
 		return nil, false
 	}
 	var outLen int
-	raw := copyAndFreeBytes(fnPBReadFirstItem(&outLen), outLen)
+	ptr := fnPBReadFirstItem(&outLen)
+	raw := copyAndFreeBytes(ptr, outLen)
 	fnPBSnapshotRestore(snap, copiedCount)
-	restored = true
 
 	text, clip := decodeFirstItem(raw)
 	if strings.TrimSpace(text) == "" {
@@ -75,11 +69,7 @@ func Paste(clip rich.Clip) {
 	var before int64
 	snap := fnPBSnapshotTake(&before)
 	buf := encodeClip(clip)
-	var ptr *byte
-	if len(buf) > 0 {
-		ptr = &buf[0]
-	}
-	written := fnPBWriteTransient(ptr, len(buf))
+	written := fnPBWriteTransient(&buf[0], len(buf))
 	fnPostCmdKey(keyV)
 	time.Sleep(pasteWait)
 	fnPBSnapshotRestore(snap, written)
@@ -90,21 +80,21 @@ func EditRTF(data []byte, edit func(runs []string) bool) []byte {
 		return nil
 	}
 	var runsLen int
-	runsRaw := copyAndFreeBytes(fnRTFExtractRuns(&data[0], len(data), &runsLen), runsLen)
-	if len(runsRaw) < 4 {
-		return nil
-	}
+	ptr := fnRTFExtractRuns(&data[0], len(data), &runsLen)
+	runsRaw := copyAndFreeBytes(ptr, runsLen)
+
 	runs, ok := decodeStringList(runsRaw)
 	if !ok || !edit(runs) {
 		return nil
 	}
 	encoded := encodeStringList(runs)
 	var outLen int
-	return copyAndFreeBytes(fnRTFApplyRuns(
+	out := fnRTFApplyRuns(
 		&data[0], len(data),
 		&encoded[0], len(encoded),
 		&outLen,
-	), outLen)
+	)
+	return copyAndFreeBytes(out, outLen)
 }
 
 func decodeFirstItem(raw []byte) (string, rich.Clip) {
@@ -142,8 +132,7 @@ func decodeFirstItem(raw []byte) (string, rich.Clip) {
 		if !ok || at+dLen > len(raw) {
 			break
 		}
-		payload := make([]byte, dLen)
-		copy(payload, raw[at:at+dLen])
+		payload := raw[at : at+dLen : at+dLen]
 		at += dLen
 		clip = append(clip, rich.Item{Kind: kind, Data: payload})
 	}

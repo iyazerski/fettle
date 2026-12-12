@@ -8,26 +8,11 @@ import FoundationModels
 public typealias FettleDeltaCallback = @convention(c) (UInt64, UnsafePointer<UInt8>?, Int) -> Void
 public typealias FettleDoneCallback = @convention(c) (UInt64, Int32, UnsafePointer<UInt8>?, Int) -> Void
 
-private final class CancelBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var cancelFn: (() -> Void)?
-    private var cancelled = false
+private final class StreamHandle {
+    let task: Task<Void, Never>
 
-    func set(_ fn: @escaping () -> Void) {
-        lock.lock()
-        let already = cancelled
-        if !already { cancelFn = fn }
-        lock.unlock()
-        if already { fn() }
-    }
-
-    func cancel() {
-        lock.lock()
-        cancelled = true
-        let fn = cancelFn
-        cancelFn = nil
-        lock.unlock()
-        fn?()
+    init(_ task: Task<Void, Never>) {
+        self.task = task
     }
 }
 
@@ -42,8 +27,6 @@ public func fettle_on_device_status() -> Int32 {
             return 2
         case .unavailable(.appleIntelligenceNotEnabled):
             return 3
-        case .unavailable(.modelNotReady):
-            return 4
         case .unavailable(_):
             return 4
         }
@@ -64,7 +47,6 @@ public func fettle_on_device_stream(
 ) -> UnsafeMutableRawPointer? {
     let instructions = instructionsPtr.map { String(cString: $0) } ?? ""
     let prompt = promptPtr.map { String(cString: $0) } ?? ""
-    let box = CancelBox()
 
     #if canImport(FoundationModels)
     if #available(macOS 26.0, *) {
@@ -76,7 +58,7 @@ public func fettle_on_device_stream(
                 for try await partial in stream {
                     try Task.checkCancellation()
                     let full = partial.content
-                    if full.utf8.count > emitted.utf8.count && full.hasPrefix(emitted) {
+                    if full.utf8.count > emitted.utf8.count && full.utf8.starts(with: emitted.utf8) {
                         let start = full.utf8.index(full.utf8.startIndex, offsetBy: emitted.utf8.count)
                         let delta = String(full[start...])
                         emitted = full
@@ -111,20 +93,18 @@ public func fettle_on_device_stream(
                 }
             }
         }
-        box.set { task.cancel() }
-        return Unmanaged.passRetained(box).toOpaque()
+        return Unmanaged.passRetained(StreamHandle(task)).toOpaque()
     }
     #endif
 
     withUTF8Bytes("macOS 26 or later is required for Apple's on-device model") { ptr, count in
         onDone(reqID, 4, ptr, count)
     }
-    return Unmanaged.passRetained(box).toOpaque()
+    return nil
 }
 
 @_cdecl("fettle_on_device_end")
 public func fettle_on_device_end(_ token: UnsafeMutableRawPointer?) {
     guard let token else { return }
-    let box = Unmanaged<CancelBox>.fromOpaque(token).takeRetainedValue()
-    box.cancel()
+    Unmanaged<StreamHandle>.fromOpaque(token).takeRetainedValue().task.cancel()
 }

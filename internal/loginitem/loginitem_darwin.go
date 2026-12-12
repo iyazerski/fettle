@@ -11,11 +11,10 @@ import (
 	"path/filepath"
 
 	"github.com/iyazerski/fettle/internal/appinfo"
-	"github.com/iyazerski/fettle/internal/settings"
 )
 
 func plistPath() string {
-	return filepath.Join(settings.HomeDir(), "Library", "LaunchAgents", appinfo.BundleID()+".plist")
+	return filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", appinfo.BundleID()+".plist")
 }
 
 func Enabled() bool {
@@ -52,7 +51,7 @@ func Enable() error {
 	if appinfo.Dev {
 		logName = "fettle-dev.log"
 	}
-	logPath := filepath.Join(settings.HomeDir(), "Library", "Logs", logName)
+	logPath := filepath.Join(os.Getenv("HOME"), "Library", "Logs", logName)
 
 	var buf bytes.Buffer
 	buf.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")

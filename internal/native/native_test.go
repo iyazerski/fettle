@@ -13,10 +13,18 @@ import (
 	"github.com/iyazerski/fettle/internal/rich"
 )
 
-func TestInitAndPreferredLanguages(t *testing.T) {
-	if err := Init(); err != nil {
-		t.Fatalf("Init: %v", err)
+func initNative(t *testing.T) {
+	t.Helper()
+	if os.Getenv("FETTLE_NATIVE_LIB") == "" {
+		t.Setenv("FETTLE_NATIVE_LIB", "../../build/libfettle_native.dylib")
 	}
+	if err := Init(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPreferredLanguages(t *testing.T) {
+	initNative(t)
 	langs := PreferredLanguages()
 	if len(langs) == 0 {
 		t.Fatal("expected at least one preferred language")
@@ -25,9 +33,7 @@ func TestInitAndPreferredLanguages(t *testing.T) {
 }
 
 func TestRTFReplacementKeepsStyles(t *testing.T) {
-	if err := Init(); err != nil {
-		t.Fatalf("Init: %v", err)
-	}
+	initNative(t)
 	// Minimal RTF with bold "bold wrod"
 	rtf := []byte(`{\rtf1\ansi {\fonttbl\f0 Helvetica;}\f0\fs24 Ths is a {\b bold wrod} here.}`)
 	oldText := "Ths is a bold wrod here."
@@ -51,9 +57,7 @@ func TestRTFReplacementKeepsStyles(t *testing.T) {
 }
 
 func TestAXWakerEndsWaitEarly(t *testing.T) {
-	if err := Init(); err != nil {
-		t.Fatalf("Init: %v", err)
-	}
+	initNative(t)
 	wakerCh := make(chan *AXWaker, 1)
 	goCh := make(chan struct{})
 	resCh := make(chan [2]time.Duration, 1)
@@ -93,9 +97,7 @@ func TestAXWakerEndsWaitEarly(t *testing.T) {
 }
 
 func TestExchangePathsSwapsFiles(t *testing.T) {
-	if err := Init(); err != nil {
-		t.Fatalf("Init: %v", err)
-	}
+	initNative(t)
 	dir := t.TempDir()
 	a := filepath.Join(dir, "a")
 	b := filepath.Join(dir, "b")
@@ -116,9 +118,7 @@ func TestExchangePathsSwapsFiles(t *testing.T) {
 }
 
 func TestOverWordKeepsPanelAboveWordWhenGrowing(t *testing.T) {
-	if err := Init(); err != nil {
-		t.Fatalf("Init: %v", err)
-	}
+	initNative(t)
 	word := Rect{X: 300, Y: 700, W: 80, H: 20}
 	const gap = 6.0
 

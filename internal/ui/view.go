@@ -28,34 +28,21 @@ func (st *State) View() {
 		}
 		st.Hide()
 	})
-	ui.Shortcut(ui.Cmd, ui.KeyComma, func() { st.OpenSettings() })
-	ui.Shortcut(ui.Cmd, ui.KeyW, func() { st.Hide() })
-	ui.Shortcut(ui.Cmd, ui.KeyQ, func() { st.quitApp() })
-	ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
-		if st.Page == PageMain {
-			st.ReplaceResult()
+	ui.Shortcut(ui.Cmd, ui.KeyComma, st.OpenSettings)
+	ui.Shortcut(ui.Cmd, ui.KeyW, st.Hide)
+	ui.Shortcut(ui.Cmd, ui.KeyQ, st.quitApp)
+	mainOnly := func(fn func()) func() {
+		return func() {
+			if st.Page == PageMain {
+				fn()
+			}
 		}
-	})
-	ui.Shortcut(ui.Cmd, ui.Key1, func() {
-		if st.Page == PageMain {
-			st.StartAction(prompts.Fix())
-		}
-	})
-	ui.Shortcut(ui.Cmd, ui.Key2, func() {
-		if st.Page == PageMain {
-			st.StartAction(prompts.Translate())
-		}
-	})
-	ui.Shortcut(ui.Cmd, ui.Key3, func() {
-		if st.Page == PageMain {
-			st.StartAction(prompts.Rewrite(st.Settings.RewriteStyle))
-		}
-	})
-	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyC, func() {
-		if st.Page == PageMain {
-			st.CopyResult()
-		}
-	})
+	}
+	ui.Shortcut(ui.Cmd, ui.KeyEnter, mainOnly(st.ReplaceResult))
+	ui.Shortcut(ui.Cmd, ui.Key1, mainOnly(func() { st.StartAction(prompts.Fix()) }))
+	ui.Shortcut(ui.Cmd, ui.Key2, mainOnly(func() { st.StartAction(prompts.Translate()) }))
+	ui.Shortcut(ui.Cmd, ui.Key3, mainOnly(func() { st.StartAction(prompts.Rewrite(st.Settings.RewriteStyle)) }))
+	ui.Shortcut(ui.Cmd|ui.Shift, ui.KeyC, mainOnly(st.CopyResult))
 
 	root := ui.Themed(func() *ui.Theme {
 		_ = st.Tick.Get()
@@ -119,7 +106,7 @@ func (st *State) headerView(lead func(), title string, tools func()) {
 		if tools != nil {
 			tools()
 		}
-		iconBtn(iconClose, t.Hide+" (Esc)", false, func() { st.Hide() })
+		iconBtn(iconClose, t.Hide+" (Esc)", false, st.Hide)
 	})
 }
 
@@ -131,12 +118,12 @@ func (st *State) mainView() {
 		},
 		appinfo.Name(),
 		func() {
-			iconBtn(iconGear, t.Settings+" (⌘,)", false, func() { st.OpenSettings() })
+			iconBtn(iconGear, t.Settings+" (⌘,)", false, st.OpenSettings)
 			pinTip := t.Pin
 			if st.Pinned {
 				pinTip = t.Unpin
 			}
-			iconBtn(iconPin, pinTip, st.Pinned, func() { st.TogglePin() })
+			iconBtn(iconPin, pinTip, st.Pinned, st.TogglePin)
 		},
 	)
 
@@ -164,7 +151,7 @@ func (st *State) sourceView() {
 				ui.PrimaryButton("").
 					Label(t.StopDictating).
 					Style(s.Size(26), s.Padding(0), s.Radius(7), s.Justify(s.Center), s.Align(s.Center)).
-					OnClick(func() { st.Dictate() }).
+					OnClick(st.Dictate).
 					Children(func() {
 						ui.Icon(iconMic).Style(s.Size(14))
 					})
@@ -213,12 +200,12 @@ func (st *State) sourceView() {
 		)
 
 		ui.Row().Style(s.Gap(2), s.PaddingTop(2), s.NoShrink(true)).Children(func() {
-			micBtn := iconBtn(iconMic, t.Dictate, false, func() { st.Dictate() })
+			micBtn := iconBtn(iconMic, t.Dictate, false, st.Dictate)
 			if asking {
 				micBtn.Disabled(true)
 			}
 			ui.Show(func() bool { return st.SourceSig.Get() != "" }, func() {
-				iconBtn(iconClose, t.Clear, false, func() { st.ClearSource() })
+				iconBtn(iconClose, t.Clear, false, st.ClearSource)
 			})
 		})
 	})
@@ -359,8 +346,7 @@ func (st *State) togglePicker(kind pickerKind, anchor ui.Element, minW, maxW, ma
 		Width:  int(math.Round(float64(b.W))),
 		Height: int(math.Round(float64(b.H))),
 	}
-	var w *mygo.Window
-	w = mygo.NewFlyout(mygo.FlyoutOptions{
+	w := mygo.NewFlyout(mygo.FlyoutOptions{
 		Parent:       st.Win,
 		Anchor:       rect,
 		Placement:    mygo.PlacementBottomStart,
@@ -382,15 +368,14 @@ func (st *State) togglePicker(kind pickerKind, anchor ui.Element, minW, maxW, ma
 	st.pickerKind = kind
 	st.pickerWin = w
 	w.OnClosed(func() {
-		if st.pickerWin == w {
-			st.pickerWin = nil
-			st.pickerKind = pickerNone
+		if st.pickerWin != w {
+			return
 		}
-		st.post(func() {
-			if st.pickerWin == nil && st.Win != nil && st.Win.IsVisible() && !st.Win.IsFocused() {
-				st.Blurred()
-			}
-		})
+		st.pickerWin = nil
+		st.pickerKind = pickerNone
+		if st.Win.IsVisible() && !st.Win.IsFocused() {
+			st.Blurred()
+		}
 	})
 	w.Show()
 }
@@ -420,8 +405,9 @@ func (st *State) pickerView(content func()) {
 func (st *State) languageListView() {
 	t := st.T()
 	favs, rest := st.Settings.PartitionLanguages()
-	st.Locale().SortLanguages(favs)
-	st.Locale().SortLanguages(rest)
+	locale := st.Locale()
+	locale.SortLanguages(favs)
+	locale.SortLanguages(rest)
 
 	ui.Column().Style(
 		s.Width(s.Fill),

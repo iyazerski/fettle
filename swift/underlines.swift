@@ -34,7 +34,7 @@ private final class UnderlinesController {
         guard let primary = NSScreen.screens.first else { return }
         let height = primary.frame.size.height
 
-        words = newLines.map { l in
+        let words = newLines.map { l in
             CGRect(x: l.x, y: height - l.y - l.h, width: l.w, height: l.h)
         }
         let rects = words.map { w in
@@ -68,6 +68,7 @@ private final class UnderlinesController {
             }
         }
         win.orderFrontRegardless()
+        self.words = words
         lines = newLines
     }
 

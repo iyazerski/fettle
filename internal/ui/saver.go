@@ -15,7 +15,7 @@ type Saver struct {
 	onError func(error)
 
 	mu       sync.Mutex
-	saved    settings.Settings
+	saved    settings.Credentials
 	pending  *settings.Settings
 	running  bool
 	lastErr  error
@@ -26,7 +26,7 @@ func NewSaver(initial settings.Settings, path string, onError func(error)) *Save
 	s := &Saver{
 		path:    path,
 		onError: onError,
-		saved:   initial.Clone(),
+		saved:   settings.Credentials{ChatGPT: initial.Credentials.ChatGPT.Clone(), APIKey: initial.Credentials.APIKey},
 	}
 	s.idleCond = sync.NewCond(&s.mu)
 	return s
@@ -44,34 +44,29 @@ func (s *Saver) Save(cur settings.Settings) {
 }
 
 func (s *Saver) drain() {
-	for {
-		s.mu.Lock()
+	s.mu.Lock()
+	for s.pending != nil {
 		next := s.pending
 		s.pending = nil
-		if next == nil {
-			s.running = false
-			s.idleCond.Broadcast()
-			s.mu.Unlock()
-			return
-		}
-		prev := s.saved
 		s.mu.Unlock()
 
-		err := s.write(*next, prev)
+		err := s.write(*next)
 		s.mu.Lock()
 		s.lastErr = err
-		if err == nil {
-			s.saved = *next
-		}
-		s.mu.Unlock()
-		if err != nil && s.onError != nil {
-			s.onError(err)
-		}
+	}
+	err := s.lastErr
+	s.running = false
+	s.idleCond.Broadcast()
+	s.mu.Unlock()
+
+	// RunOnMain waits for the UI thread, which may be waiting in Flush.
+	if err != nil && s.onError != nil {
+		s.onError(err)
 	}
 }
 
-func (s *Saver) write(next, prev settings.Settings) error {
-	if err := native.SaveCredentials(next.Credentials, prev.Credentials); err != nil {
+func (s *Saver) write(next settings.Settings) error {
+	if err := native.SaveCredentials(next.Credentials, &s.saved); err != nil {
 		return err
 	}
 	if err := next.Save(s.path); err != nil {

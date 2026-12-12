@@ -26,9 +26,7 @@ func (s *State) CopyResult() {
 	if !ok {
 		return
 	}
-	if s.copyToClipboard != nil {
-		s.copyToClipboard(text)
-	}
+	s.copyToClipboard(text)
 	s.Draft.MarkCopied()
 	s.bumpAnswer()
 }
@@ -157,8 +155,9 @@ func (s *State) StartAction(action prompts.Action) {
 		var streamed strings.Builder
 		err := s.streamWithRefresh(ctx, backend, ask, func(delta string) {
 			streamed.WriteString(delta)
+			text := streamed.String()
 			s.post(func() {
-				if s.Draft.Delta(run, delta) {
+				if s.Draft.Progress(run, text) {
 					s.bumpAnswer()
 				}
 			})
@@ -204,6 +203,9 @@ func (s *State) Stop() {
 }
 
 func (s *State) proofread(c Check) {
+	if s.Checker.running == nil || c.Context.Err() != nil {
+		return
+	}
 	backend, model, miss := llm.BackendWithModel(s.Settings, s.OnDevice)
 	if miss.Kind != llm.MissingNone {
 		s.Checker.Skip(c.ID)
@@ -215,12 +217,9 @@ func (s *State) proofread(c Check) {
 		Model:  model,
 		Effort: llm.EffortFor(s.Settings.ReasoningEnabled),
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	s.Checker.Asking(c.ID, cancel)
 	go func() {
-		defer cancel()
 		var out strings.Builder
-		err := s.streamWithRefresh(ctx, backend, ask, func(d string) { out.WriteString(d) })
+		err := s.streamWithRefresh(c.Context, backend, ask, func(d string) { out.WriteString(d) })
 		var fix *Fix
 		if err != nil {
 			if !errors.Is(err, context.Canceled) {

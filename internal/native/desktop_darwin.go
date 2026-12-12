@@ -49,6 +49,9 @@ func (OnDevice) Stream(ctx context.Context, instructions, prompt string, onDelta
 	if err := Init(); err != nil {
 		return err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	id := nextReqID.Add(1)
 	req := &onDeviceReq{
 		onDelta: onDelta,
@@ -104,11 +107,15 @@ func LoadCredentials() settings.Credentials {
 	return c
 }
 
-func SaveCredentials(next, prev settings.Credentials) error {
+func SaveCredentials(next settings.Credentials, prev *settings.Credentials) error {
+	chatChanged := !next.ChatGPT.Equal(prev.ChatGPT)
+	if !chatChanged && next.APIKey == prev.APIKey {
+		return nil
+	}
 	if err := Init(); err != nil {
 		return err
 	}
-	if !next.ChatGPT.Equal(prev.ChatGPT) {
+	if chatChanged {
 		var data []byte
 		if next.ChatGPT != nil {
 			var err error
@@ -120,15 +127,13 @@ func SaveCredentials(next, prev settings.Credentials) error {
 		if err := keychainWrite(keychainAccountChatGPT, data); err != nil {
 			return err
 		}
+		prev.ChatGPT = next.ChatGPT
 	}
 	if next.APIKey != prev.APIKey {
-		var data []byte
-		if next.APIKey != "" {
-			data = []byte(next.APIKey)
-		}
-		if err := keychainWrite(keychainAccountAPIKey, data); err != nil {
+		if err := keychainWrite(keychainAccountAPIKey, []byte(next.APIKey)); err != nil {
 			return err
 		}
+		prev.APIKey = next.APIKey
 	}
 	return nil
 }
@@ -192,7 +197,8 @@ func PreferredLanguages() []string {
 		return nil
 	}
 	var n int
-	raw := copyAndFreeBytes(fnPreferredLanguages(&n), n)
+	ptr := fnPreferredLanguages(&n)
+	raw := copyAndFreeBytes(ptr, n)
 	if len(raw) == 0 {
 		return nil
 	}

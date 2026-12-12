@@ -74,6 +74,8 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 		Levels:    make([]float32, levelsKept),
 		TimerStop: stopCh,
 	}
+	// The audio tap must not wait on the UI thread while it stops the engine.
+	levels := make(chan float32, 1)
 	prob = native.StartDictation(&native.DictationHandler{
 		OnWords: func(text string, pause bool) {
 			s.post(func() {
@@ -84,14 +86,10 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 			})
 		},
 		OnLevel: func(level float32) {
-			s.post(func() {
-				if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
-					return
-				}
-				copy(s.Dict.Levels, s.Dict.Levels[1:])
-				s.Dict.Levels[len(s.Dict.Levels)-1] = level
-				s.bumpDict()
-			})
+			select {
+			case levels <- level:
+			default:
+			}
 		},
 		OnDone: func() {
 			s.post(func() { s.finishDictation(tk) })
@@ -107,8 +105,11 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 			})
 		},
 	})
+	if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
+		return
+	}
 	if prob != native.DictationOK {
-		close(stopCh)
+		s.stopDictationTimers()
 		s.Dict = DictationState{}
 		s.Draft.Notice = s.dictationProblemText(prob, "")
 		s.bump()
@@ -122,6 +123,15 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 			select {
 			case <-stopCh:
 				return
+			case level := <-levels:
+				s.post(func() {
+					if s.Dict.Kind != DictationListening || s.Dict.Ticket != tk {
+						return
+					}
+					copy(s.Dict.Levels, s.Dict.Levels[1:])
+					s.Dict.Levels[len(s.Dict.Levels)-1] = level
+					s.bumpDict()
+				})
 			case <-ticker.C:
 				s.post(func() {
 					if s.Dict.Kind == DictationListening && s.Dict.Ticket == tk {
@@ -232,7 +242,6 @@ func (s *State) cancelDictation() {
 	s.stopDictationTimers()
 	if s.Dict.WriteStop != nil {
 		s.Dict.WriteStop()
-		s.Dict.WriteStop = nil
 	}
 	if s.Dict.Kind == DictationListening {
 		native.CancelDictation()

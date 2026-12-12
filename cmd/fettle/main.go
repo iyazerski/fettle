@@ -21,8 +21,18 @@ func main() {
 		return
 	}
 
-	lock, ok := acquireSingleInstance()
-	if !ok {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	dir := filepath.Join(home, "Library", "Application Support", appinfo.Name())
+	lock, err := acquireSingleInstance(dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if lock == nil {
 		return
 	}
 	defer lock.Close()
@@ -34,7 +44,7 @@ func main() {
 
 	background := slices.Contains(os.Args[1:], "--background")
 
-	cfgPath := settings.DefaultPath()
+	cfgPath := filepath.Join(dir, "settings.json")
 	cfg := settings.Load(cfgPath)
 	cfg.Credentials = native.LoadCredentials()
 
@@ -58,25 +68,21 @@ func main() {
 	}
 }
 
-func acquireSingleInstance() (*os.File, bool) {
-	dir := filepath.Dir(settings.DefaultPath())
+func acquireSingleInstance(dir string) (*os.File, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		fmt.Fprintf(os.Stderr, "creating %s: %v\n", dir, err)
-		return nil, false
+		return nil, fmt.Errorf("creating %s: %w", dir, err)
 	}
 	path := filepath.Join(dir, "lock")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "opening %s: %v\n", path, err)
-		return nil, false
+		return nil, fmt.Errorf("opening %s: %w", path, err)
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		_ = f.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, false
+			return nil, nil
 		}
-		fmt.Fprintf(os.Stderr, "locking %s: %v\n", path, err)
-		return nil, false
+		return nil, fmt.Errorf("locking %s: %w", path, err)
 	}
-	return f, true
+	return f, nil
 }
