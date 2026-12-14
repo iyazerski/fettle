@@ -23,25 +23,22 @@ private final class UnderlinesController {
     private var window: NSWindow?
     private var bars: [NSBox] = []
     private var lines: [FettleLine] = []
-    private var words: [CGRect] = []
+    private var hitRects: [CGRect] = []
     private var clickMonitor: Any?
-    private var pressedWord: CGPoint?
-    private var pendingClick: DispatchWorkItem?
+    private var pressedUnderline: CGPoint?
 
     func show(_ newLines: [FettleLine]) {
         if newLines.isEmpty {
             hide()
             return
         }
-        cancelClick()
+        pressedUnderline = nil
         guard let primary = NSScreen.screens.first else { return }
         let height = primary.frame.size.height
 
-        let words = newLines.map { l in
-            CGRect(x: l.x, y: height - l.y - l.h, width: l.w, height: l.h)
-        }
-        let rects = words.map { w in
-            CGRect(x: w.origin.x, y: w.origin.y - underlineGap - underlineThickness, width: w.size.width, height: underlineThickness)
+        let rects = newLines.map { line in
+            CGRect(x: line.x, y: height - line.y - line.h - underlineGap - underlineThickness,
+                   width: line.w, height: underlineThickness)
         }
         var frame = rects[0]
         for r in rects.dropFirst() {
@@ -71,65 +68,51 @@ private final class UnderlinesController {
             }
         }
         win.orderFrontRegardless()
-        self.words = words
+        // Extend the target up to the word's edge, never into the text.
+        hitRects = rects.map { $0.insetBy(dx: -underlineSlop, dy: -underlineGap) }
         lines = newLines
     }
 
     func hide() {
-        cancelClick()
+        pressedUnderline = nil
         window?.orderOut(nil)
         lines.removeAll()
-        words.removeAll()
+        hitRects.removeAll()
     }
 
     func hit(x: Double, y: Double) -> FettleLine? {
-        for (i, w) in words.enumerated() {
-            if x >= w.origin.x - underlineSlop && x <= w.origin.x + w.size.width + underlineSlop &&
-                y >= w.origin.y - underlineGap - underlineThickness - underlineSlop &&
-                y <= w.origin.y + w.size.height + underlineSlop
-            {
-                return lines[i]
-            }
-        }
-        return nil
+        let point = CGPoint(x: x, y: y)
+        guard let index = hitRects.firstIndex(where: { $0.contains(point) }) else { return nil }
+        return lines[index]
     }
 
     func startClicks(_ cb: FettleClickCallback) {
         stopClicks()
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .scrollWheel]
+            matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]
         ) { [self] event in
             switch event.type {
             case .leftMouseDown:
-                cancelClick()
+                pressedUnderline = nil
                 let pt = NSEvent.mouseLocation
                 if hit(x: pt.x, y: pt.y) == nil {
                     // Outside clicks still dismiss an open window immediately.
                     cb(pt.x, pt.y)
                 } else if event.clickCount == 1 && !event.modifierFlags.contains(.shift) {
-                    pressedWord = pt
+                    pressedUnderline = pt
                 }
             case .leftMouseUp:
-                guard let pt = pressedWord else { return }
-                pressedWord = nil
-                // A second press belongs to the editor's word selection.
-                let click = DispatchWorkItem { cb(pt.x, pt.y) }
-                pendingClick = click
-                DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: click)
+                guard let pt = pressedUnderline else { return }
+                pressedUnderline = nil
+                cb(pt.x, pt.y)
             default:
-                cancelClick()
+                pressedUnderline = nil
             }
         }
     }
 
-    private func cancelClick() {
-        pressedWord = nil
-        pendingClick?.cancel()
-        pendingClick = nil
-    }
-
     func stopClicks() {
-        cancelClick()
+        pressedUnderline = nil
         if let m = clickMonitor {
             NSEvent.removeMonitor(m)
             clickMonitor = nil
