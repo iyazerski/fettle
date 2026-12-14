@@ -166,6 +166,7 @@ func (st *State) diffTextView(changes []diff.Piece) {
 				ui.Text(piece.Text)
 			case diff.Removed:
 				ui.Text(piece.Text).
+					Role(ui.RoleButton).
 					Tooltip(t.KeepOriginal).
 					Style(
 						s.TextColor(delFG),
@@ -179,6 +180,7 @@ func (st *State) diffTextView(changes []diff.Piece) {
 					OnClick(func() { st.KeepChange(np.Change, diff.Removed) })
 			case diff.Added:
 				ui.Text(piece.Text).
+					Role(ui.RoleButton).
 					Tooltip(t.KeepChange).
 					Style(
 						s.TextColor(addFG),
