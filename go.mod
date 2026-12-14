@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/ebitengine/purego v0.11.3
-	github.com/egoist/mygo v1.0.0-beta.12
+	github.com/egoist/mygo v1.0.0-beta.13
 )
 
 require (

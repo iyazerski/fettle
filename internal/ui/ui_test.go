@@ -87,11 +87,22 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 		t.Fatal("expected Replace button")
 	}
 
-	// Keep original on change 0 ("Ths") -> result keeps "Ths" and keeps "fixed".
-	st.KeepChange(0, diff.Removed)
+	buttons := make(map[string]mygoui.Point)
+	for _, node := range tester.Access().Nodes {
+		if node.Role == mygoui.RoleButton {
+			b := node.Bounds
+			buttons[node.Label] = mygoui.Point{X: float32(b.X + b.W/2), Y: float32(b.Y + b.H/2)}
+		}
+	}
+	for _, word := range []string{"Ths", "This"} {
+		if _, ok := buttons[word]; !ok {
+			t.Fatalf("expected %q to be accessible as a button", word)
+		}
+	}
+	tester.ClickAt(buttons["Ths"])
 	res, ok := st.Draft.Result()
 	if !ok || res != "Ths is a fixed sentence." {
-		t.Fatalf("after KeepChange(0, Removed): %q (ok=%v)", res, ok)
+		t.Fatalf("after clicking the original word: %q (ok=%v)", res, ok)
 	}
 	tester.Frame()
 }
