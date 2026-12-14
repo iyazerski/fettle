@@ -69,9 +69,7 @@ func (st *State) answerView(ans *Answer) {
 			if changed {
 				ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
 					ui.Text(t.ShowChanges).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
-					ui.Switch(st.ShowChangesSig, "").OnClick(func() {
-						st.ToggleShowChanges(st.ShowChangesSig.Peek())
-					})
+					ui.Switch(st.ShowChangesSig, "").Label(t.ShowChanges)
 				})
 			}
 		})
@@ -94,7 +92,7 @@ func (st *State) answerView(ans *Answer) {
 		case StatusDone:
 			if ans.Action.Kind == prompts.ActionFix && !changed {
 				noteView(t.NothingToFix, false)
-			} else if changed && st.Draft.ShowChanges {
+			} else if changed && st.ShowChangesSig.Get() {
 				scrollBox(func() {
 					st.diffTextView(ans.Status.Changes)
 				})

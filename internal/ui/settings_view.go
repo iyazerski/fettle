@@ -72,10 +72,6 @@ func (st *State) pillBg() s.Color {
 
 func (st *State) settingsSidebar() {
 	t := st.T()
-	fixSub := t.FixModeStrict
-	if st.Settings.FixRephrase {
-		fixSub = t.FixModeNatural
-	}
 	modelSub := t.OnDevice
 	if cur, ok := st.Settings.Model(); ok {
 		if cur != "" {
@@ -108,7 +104,7 @@ func (st *State) settingsSidebar() {
 		})
 
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Grow(1)).Children(func() {
-			st.sidebarItem(SettingsWriting, iconNib, t.Writing, fixSub, "", s.Transparent)
+			st.sidebarItem(SettingsWriting, iconNib, t.Writing, "", "", s.Transparent)
 			st.sidebarItem(SettingsVocabulary, iconBook, t.Vocabulary, "", strconv.Itoa(len(st.Settings.CustomVocabulary)), s.Transparent)
 
 			modelDot := s.Transparent
@@ -130,14 +126,22 @@ func (st *State) settingsSidebar() {
 		if st.Update.Kind == UpdateAvailable {
 			aboutDot = s.Palette.Accent
 		}
-		st.sidebarItem(
-			SettingsAbout,
-			iconInfo,
-			t.About,
-			fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version),
-			"",
-			aboutDot,
-		)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			st.sidebarItem(SettingsAbout, iconInfo, t.About, fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version), "", aboutDot)
+			ui.Button("").Label(t.Quit).
+				Style(
+					s.Width(s.Fill), s.Padding(9), s.Gap(8), s.Radius(8),
+					s.Justify(s.Start), s.Align(s.Center),
+					s.Background(s.Transparent), border(0, s.Transparent),
+					s.Hover(s.Background(s.Palette.SurfaceHover)),
+				).
+				Disabled(st.Update.Kind == UpdateInstalling).
+				OnClick(st.quitApp).
+				Children(func() {
+					ui.Icon(iconPower).Style(s.Size(14), s.TextColor(s.Palette.TextMuted))
+					ui.Text(t.Quit).Style(s.FontSize(12.5), s.FontWeight(s.Medium), s.TextColor(s.Palette.TextMuted))
+				})
+		})
 	})
 }
 
@@ -260,17 +264,9 @@ func (st *State) settingsContent() {
 func (st *State) writingSettingsPane() {
 	t := st.T()
 	settingsGroup(func() {
-		compactRow(t.FixRephrase, t.FixRephraseHint, func() {
-			ui.Switch(st.FixRephraseSig, "").OnClick(func() {
-				st.ToggleFixRephrase(st.FixRephraseSig.Peek())
-			})
-		})
+		switchRow(t.FixRephrase, t.FixRephraseHint, st.FixRephraseSig, st.ToggleFixRephrase)
 		dividerView()
-		compactRow(t.Underline, t.UnderlineHint, func() {
-			ui.Switch(st.UnderlineSig, "").OnClick(func() {
-				st.ToggleUnderlines(st.UnderlineSig.Peek())
-			})
-		})
+		switchRow(t.Underline, t.UnderlineHint, st.UnderlineSig, st.ToggleUnderlines)
 		dividerView()
 		ui.Row().Style(
 			s.Width(s.Fill),
@@ -474,11 +470,7 @@ func (st *State) modelSettingsPane() {
 
 		if st.Settings.Provider != settings.ProviderOnDevice {
 			dividerView()
-			compactRow(t.Reasoning, t.ReasoningHint, func() {
-				ui.Switch(st.ReasoningSig, "").OnClick(func() {
-					st.SetReasoning(st.ReasoningSig.Peek())
-				})
-			})
+			switchRow(t.Reasoning, t.ReasoningHint, st.ReasoningSig, st.SetReasoning)
 		}
 	})
 }
@@ -514,17 +506,9 @@ func (st *State) generalSettingsPane() {
 			})
 		})
 		dividerView()
-		compactRow(t.StartAtLogin, "", func() {
-			ui.Switch(st.AtLoginSig, "").OnClick(func() {
-				st.ToggleAtLogin(st.AtLoginSig.Peek())
-			})
-		})
+		switchRow(t.StartAtLogin, "", st.AtLoginSig, st.ToggleAtLogin)
 		dividerView()
-		compactRow(t.MenuBar, "", func() {
-			ui.Switch(st.MenuBarSig, "").OnClick(func() {
-				st.ToggleMenuBar(st.MenuBarSig.Peek())
-			})
-		})
+		switchRow(t.MenuBar, "", st.MenuBarSig, st.ToggleMenuBar)
 		dividerView()
 		compactRow(t.Accessibility, "", func() {
 			st.accessibilityControl()
@@ -536,6 +520,13 @@ func (st *State) aboutSettingsPane() {
 	t := st.T()
 	settingsGroup(func() {
 		st.aboutRow()
+		dividerView()
+		compactRow(t.SoftwareUpdates, "", st.updateControl)
+		if st.Update.Kind == UpdateFailed && st.Update.Err != "" {
+			ui.Box().Style(s.Width(s.Fill), s.Padding(0, 12, 10, 12)).Children(func() {
+				noteView(st.Update.Err, true)
+			})
+		}
 	})
 	settingsGroup(func() {
 		compactRow(t.Author, "", func() {
@@ -586,6 +577,14 @@ func wideRow(label string, control func()) {
 	).Children(func() {
 		ui.Text(label).Style(s.Width(settingsLabelW), s.NoShrink(true), s.FontSize(13))
 		ui.Row().Style(s.Grow(1), s.Align(s.Center)).Children(control)
+	})
+}
+
+func switchRow(label, hint string, value *ui.Signal[bool], onChange func(bool)) {
+	compactRow(label, hint, func() {
+		ui.Switch(value, "").Label(label).OnChange(func() {
+			onChange(value.Peek())
+		})
 	})
 }
 
@@ -730,62 +729,61 @@ func (st *State) accessibilityControl() {
 
 func (st *State) aboutRow() {
 	t := st.T()
-	ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
-			ui.Box().Style(
-				s.Size(38),
-				s.Radius(10),
-				s.Background(st.accentSoftBg()),
-				border(1, s.RGBA(21, 129, 149, 0.3)),
-				s.Justify(s.Center),
-				s.Align(s.Center),
-				s.NoShrink(true),
-			).Children(func() {
-				ui.Icon(appIcon()).Style(s.Size(19), s.TextColor(s.Palette.Accent))
-			})
-
-			ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-				ui.Text(fmt.Sprintf("%s %s", appinfo.Name(), appinfo.Version)).Style(s.FontSize(13.5), s.FontWeight(s.Weight(600)))
-				switch st.Update.Kind {
-				case UpdateChecking:
-					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Spinner().Style(s.FontSize(10))
-						ui.Text(t.Checking).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
-					})
-				case UpdateLatest:
-					ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-						ui.Icon(iconCheck).Style(s.Size(12), s.TextColor(s.Hex("#22c55e")))
-						ui.Text(t.UpToDate).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
-					})
-				case UpdateInstalling:
-					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Spinner().Style(s.FontSize(10))
-						ui.Text(i18n.Fill(t.Updating, st.Update.Version)).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
-					})
-				}
-			})
+	ui.Row().Style(s.Width(s.Fill), s.Padding(12), s.Align(s.Center), s.Gap(10)).Children(func() {
+		ui.Box().Style(
+			s.Size(38),
+			s.Radius(10),
+			s.Background(st.accentSoftBg()),
+			border(1, s.RGBA(21, 129, 149, 0.3)),
+			s.Justify(s.Center),
+			s.Align(s.Center),
+			s.NoShrink(true),
+		).Children(func() {
+			ui.Icon(appIcon()).Style(s.Size(19), s.TextColor(s.Palette.Accent))
 		})
 
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+			ui.Text(appinfo.Name()).Style(s.FontSize(13.5), s.FontWeight(s.Weight(600)))
+			ui.Text(i18n.Fill(t.Version, appinfo.Version)).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
 			switch st.Update.Kind {
-			case UpdateIdle, UpdateFailed, UpdateLatest:
-				ui.Button(t.CheckUpdates).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.CheckUpdate() })
+			case UpdateLatest:
+				ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+					ui.Icon(iconCheck).Style(s.Size(12), s.TextColor(s.Hex("#22c55e")))
+					ui.Text(t.UpToDate).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
+				})
 			case UpdateAvailable:
-				ui.PrimaryButton("").
-					Tooltip(t.UpdateHelp).
-					Style(s.Radius(14), s.Padding(4, 10), s.Gap(5), s.Align(s.Center)).
-					OnClick(func() { st.InstallUpdate() }).
-					Children(func() {
-						ui.Icon(iconDl).Style(s.Size(12))
-						ui.Text(i18n.Fill(t.UpdateTo, st.Update.Version)).Style(s.FontSize(12.5))
-					})
+				ui.Text(t.UpdateHelp).Style(s.FontSize(11.5), s.TextColor(s.Palette.TextMuted))
 			}
-
-			ui.Button(t.Quit).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() { st.quitApp() })
 		})
-
-		if st.Update.Kind == UpdateFailed && st.Update.Err != "" {
-			noteView(st.Update.Err, true)
-		}
 	})
+}
+
+func (st *State) updateControl() {
+	t := st.T()
+	switch st.Update.Kind {
+	case UpdateChecking, UpdateInstalling:
+		status := t.Checking
+		if st.Update.Kind == UpdateInstalling {
+			status = i18n.Fill(t.Updating, st.Update.Version)
+		}
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Spinner().Style(s.FontSize(10))
+			ui.Text(status).Style(s.FontSize(12.5), s.TextColor(s.Palette.TextMuted))
+		})
+	case UpdateAvailable:
+		label := i18n.Fill(t.UpdateTo, st.Update.Version)
+		ui.PrimaryButton("").Label(label).
+			Style(s.Radius(8), s.Padding(4, 10), s.Gap(5), s.Align(s.Center)).
+			OnClick(st.InstallUpdate).
+			Children(func() {
+				ui.Icon(iconDl).Style(s.Size(12))
+				ui.Text(label).Style(s.FontSize(12.5))
+			})
+	default:
+		label := t.CheckUpdates
+		if st.Update.Kind == UpdateFailed {
+			label = t.TryAgain
+		}
+		ui.Button(label).Style(s.Radius(8), s.Padding(4, 10)).OnClick(st.CheckUpdate)
+	}
 }

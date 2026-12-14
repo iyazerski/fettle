@@ -87,6 +87,18 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 		t.Fatal("expected Replace button")
 	}
 
+	if err := tester.Click(st.T().ShowChanges); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+	if !tester.HasExactText("This is a fixed sentence.") {
+		t.Fatal("turning off Show changes did not show the plain result")
+	}
+	if err := tester.Click(st.T().ShowChanges); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+
 	buttons := make(map[string]mygoui.Point)
 	for _, node := range tester.Access().Nodes {
 		if node.Role == mygoui.RoleButton {
@@ -109,12 +121,12 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 
 func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 	st := newTestState(t)
+	st.Page = PageSettings
 	// Start at the small initial main-panel viewport (560×220) to verify
 	// Settings expands past 220px rather than being clipped to the main size.
 	tester := mygoui.NewTester(st.View, panelWidth, 220)
 	t.Cleanup(tester.Close)
 
-	st.Page = PageSettings
 	for _, tab := range []SettingsTab{
 		SettingsWriting,
 		SettingsVocabulary,
@@ -124,6 +136,12 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 	} {
 		st.SelectSettingsTab(tab)
 		tester.Frame()
+		if _, ok := tester.Find(st.T().Quit); !ok {
+			t.Fatalf("missing Quit on settings tab %v", tab)
+		}
+		if _, ok := tester.Find(st.T().CheckUpdates); ok != (tab == SettingsAbout) {
+			t.Fatalf("unexpected update button visibility on settings tab %v", tab)
+		}
 	}
 	if _, ok := tester.Find("Settings"); !ok {
 		t.Fatal("expected Settings header")
@@ -136,7 +154,7 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 		t.Fatalf("settings layout was squashed to initial window height: About Y=%v", about.Y)
 	}
 
-	// Verify vocabulary add/remove and rephrase toggle update state cleanly.
+	// Verify vocabulary add/remove.
 	st.SelectSettingsTab(SettingsVocabulary)
 	st.VocabInputSig.Set("Fettle, mygo")
 	st.AddVocabulary()
@@ -150,16 +168,42 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 		t.Fatalf("unexpected custom vocabulary: %v", st.Settings.CustomVocabulary)
 	}
 
-	st.ToggleFixRephrase(false)
-	if st.Settings.FixRephrase {
-		t.Fatal("expected FixRephrase to be false")
-	}
-
 	st.Page = PageOnboarding
 	for _, step := range allSteps {
 		st.Step = step
 		st.bump()
 		tester.Frame()
+	}
+}
+
+func TestSettingsSwitchesPersist(t *testing.T) {
+	st := newTestState(t)
+	st.Page = PageSettings
+	st.Settings.Provider = settings.ProviderAPI
+	tester := mygoui.NewTester(st.View, settingsWidth, settingsMinH)
+	t.Cleanup(tester.Close)
+
+	for _, tc := range []struct {
+		tab   SettingsTab
+		label string
+	}{
+		{SettingsWriting, st.T().FixRephrase},
+		{SettingsModel, st.T().Reasoning},
+		{SettingsGeneral, st.T().MenuBar},
+	} {
+		st.SelectSettingsTab(tc.tab)
+		tester.Frame()
+		if err := tester.Click(tc.label); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := st.Saver.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	got := settings.Load(st.SettingsPath)
+	if got.FixRephrase || !got.ReasoningEnabled || got.MenuBar {
+		t.Fatalf("saved switches: rephrase=%v, reasoning=%v, menu bar=%v", got.FixRephrase, got.ReasoningEnabled, got.MenuBar)
 	}
 }
 

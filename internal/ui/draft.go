@@ -35,15 +35,10 @@ type Answer struct {
 }
 
 type Draft struct {
-	Source      string
-	Answer      *Answer
-	Notice      string
-	ShowChanges bool
-	run         uint64
-}
-
-func NewDraft() Draft {
-	return Draft{ShowChanges: true}
+	Source string
+	Answer *Answer
+	Notice string
+	run    uint64
 }
 
 func (d *Draft) Reset(text string) {

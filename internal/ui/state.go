@@ -171,7 +171,6 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		Page:               PageMain,
 		SettingsTab:        SettingsWriting,
 		Step:               StepWelcome,
-		Draft:              NewDraft(),
 		SourceSig:          ui.NewSignal(""),
 		ShowChangesSig:     ui.NewSignal(true),
 		APIBaseSig:         ui.NewSignal(cfg.APIBase),
@@ -614,12 +613,6 @@ func (s *State) ClearSource() {
 	s.Draft.Source = ""
 	s.SourceSig.Set("")
 	s.bump()
-}
-
-func (s *State) ToggleShowChanges(on bool) {
-	s.Draft.ShowChanges = on
-	s.ShowChangesSig.Set(on)
-	s.bumpAnswer()
 }
 
 func (s *State) save() {
