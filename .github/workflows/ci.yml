@@ -30,8 +30,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          # purego is the only external Go module used by the native bridge.
           if [[ "$EVENT_NAME" == pull_request ]] &&
-            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/build-native.sh scripts/bundle.sh assets/ go.mod go.sum .github/workflows/ci.yml; then
+            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/build-native.sh scripts/bundle.sh assets/ .github/workflows/ci.yml &&
+            git diff --quiet -G 'github\.com/ebitengine/purego([[:space:]]|$)' HEAD^1 HEAD -- go.mod go.sum; then
             echo 'native=false' >> "$GITHUB_OUTPUT"
           else
             echo 'native=true' >> "$GITHUB_OUTPUT"
@@ -57,7 +59,6 @@ jobs:
       - name: Test Go packages and UI
         run: go test -race $(go list ./... | grep -v '/internal/native$')
 
-  # Only spins up a macOS runner when Swift, native bindings, packaging, or CI change.
   macos:
     needs: checks
     if: needs.checks.outputs.native == 'true'
