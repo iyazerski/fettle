@@ -83,12 +83,12 @@ func (s *State) targetLocated(opened Ticket, found bool) {
 	s.Checker.Replace(text)
 }
 
-func (s *State) clickedElsewhere(x, y float64) {
+func (s *State) clickedElsewhere(line *native.Line) {
 	if s.Win != nil && s.Win.IsVisible() {
 		s.closePicker()
 		s.Blurred()
 	} else if !s.Capturing {
-		s.Checker.Clicked(x, y)
+		s.Checker.Clicked(line)
 	}
 }
 

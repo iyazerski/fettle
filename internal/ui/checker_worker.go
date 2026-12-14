@@ -228,7 +228,7 @@ func (w *checkerWorker) take(cmd checkerCmd) {
 			w.remember(w.opened.units, *cmd.fix)
 		}
 	case cmdOpen:
-		w.open(cmd.line)
+		w.open(cmd.id, cmd.line)
 	case cmdLocate:
 		found := w.opened != nil && w.opened.opened == cmd.opened && w.opened.holds()
 		w.cb.targetLocated(cmd.opened, found)
@@ -392,7 +392,7 @@ func (w *checkerWorker) remember(units []uint16, fix Fix) {
 	w.fixes[utf16Key(units)] = fix
 }
 
-func (w *checkerWorker) open(line native.Line) {
+func (w *checkerWorker) open(clickID uint64, line native.Line) {
 	if w.session == nil {
 		return
 	}
@@ -424,7 +424,7 @@ func (w *checkerWorker) open(line native.Line) {
 		cp := Fix{Text: f.Text, Changes: slices.Clone(f.Changes)}
 		fixCopy = &cp
 	}
-	w.cb.underlineOpened(target, fixCopy)
+	w.cb.underlineOpened(clickID, target, fixCopy)
 }
 
 func (w *checkerWorker) request() {

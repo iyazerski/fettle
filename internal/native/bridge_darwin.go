@@ -76,7 +76,6 @@ var (
 
 	fnUnderlinesShow func(rectsPtr *float64, atsPtr *int64, count int)
 	fnUnderlinesHide func()
-	fnUnderlinesHit  func(x, y float64, outX, outY, outW, outH *float64, outAt *int64) int32
 	fnClicksStart    func(cb uintptr)
 	fnClicksStop     func()
 
@@ -158,7 +157,6 @@ func Init() error {
 		reg(&fnAXWait, "fettle_ax_wait")
 		reg(&fnUnderlinesShow, "fettle_underlines_show")
 		reg(&fnUnderlinesHide, "fettle_underlines_hide")
-		reg(&fnUnderlinesHit, "fettle_underlines_hit")
 		reg(&fnClicksStart, "fettle_clicks_start")
 		reg(&fnClicksStop, "fettle_clicks_stop")
 		reg(&fnDictationAuthorize, "fettle_dictation_authorize")
@@ -266,12 +264,16 @@ func registerCallbacks() {
 		return 0
 	})
 
-	cbClicks = purego.NewCallback(func(x, y float64) uintptr {
+	cbClicks = purego.NewCallback(func(x, y, w, h float64, at int64) uintptr {
 		clicksMu.Lock()
 		fn := clicksHandler
 		clicksMu.Unlock()
 		if fn != nil {
-			fn(x, y)
+			var line *Line
+			if at >= 0 {
+				line = &Line{Word: Rect{X: x, Y: y, W: w, H: h}, At: int(at)}
+			}
+			fn(line)
 		}
 		return 0
 	})

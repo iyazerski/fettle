@@ -74,13 +74,14 @@ type checkerCallbacks struct {
 	isVisible       func() bool
 	proofread       func(Check)
 	showUnderlines  func(runID uint64, lines []native.Line)
-	underlineOpened func(Target, *Fix)
+	underlineOpened func(uint64, Target, *Fix)
 	targetLocated   func(Ticket, bool)
-	clickedOutside  func(x, y float64)
+	clickedOutside  func(*native.Line)
 }
 
 type Checker struct {
 	started uint64
+	clickID uint64
 	running *checkerWorkerHandle
 }
 
@@ -144,6 +145,7 @@ func (c *Checker) Start(cb checkerCallbacks) {
 }
 
 func (c *Checker) Stop() {
+	c.clickID++
 	if c.running != nil {
 		c.running.signalStop()
 		c.running = nil
@@ -169,12 +171,11 @@ func (c *Checker) Show(id uint64, lines []native.Line) {
 	}
 }
 
-func (c *Checker) Clicked(x, y float64) {
-	if c.running == nil {
-		return
-	}
-	if line, ok := native.HitUnderline(x, y); ok {
-		c.running.send(checkerCmd{kind: cmdOpen, line: line})
+func (c *Checker) Clicked(line *native.Line) {
+	// A second click may arrive before the worker returns the first correction.
+	c.clickID++
+	if c.running != nil && line != nil {
+		c.running.send(checkerCmd{kind: cmdOpen, id: c.clickID, line: *line})
 	}
 }
 
