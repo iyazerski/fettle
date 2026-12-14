@@ -191,8 +191,6 @@ type Strings struct {
 	About               string
 	FixRephrase         string
 	FixRephraseHint     string
-	FixModeNatural      string
-	FixModeStrict       string
 	ExtraRules          string
 	Optional            string
 	ExtraRulesExample   string
@@ -219,6 +217,8 @@ type Strings struct {
 	BuyCoffee           string
 	MITLicense          string
 	Notices             string
+	Version             string
+	SoftwareUpdates     string
 	CheckUpdates        string
 	Checking            string
 	UpToDate            string
