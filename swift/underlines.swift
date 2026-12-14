@@ -25,12 +25,15 @@ private final class UnderlinesController {
     private var lines: [FettleLine] = []
     private var words: [CGRect] = []
     private var clickMonitor: Any?
+    private var pressedWord: CGPoint?
+    private var pendingClick: DispatchWorkItem?
 
     func show(_ newLines: [FettleLine]) {
         if newLines.isEmpty {
             hide()
             return
         }
+        cancelClick()
         guard let primary = NSScreen.screens.first else { return }
         let height = primary.frame.size.height
 
@@ -73,6 +76,7 @@ private final class UnderlinesController {
     }
 
     func hide() {
+        cancelClick()
         window?.orderOut(nil)
         lines.removeAll()
         words.removeAll()
@@ -92,13 +96,40 @@ private final class UnderlinesController {
 
     func startClicks(_ cb: FettleClickCallback) {
         stopClicks()
-        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { _ in
-            let pt = NSEvent.mouseLocation
-            cb(Double(pt.x), Double(pt.y))
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .scrollWheel]
+        ) { [self] event in
+            switch event.type {
+            case .leftMouseDown:
+                cancelClick()
+                let pt = NSEvent.mouseLocation
+                if hit(x: pt.x, y: pt.y) == nil {
+                    // Outside clicks still dismiss an open window immediately.
+                    cb(pt.x, pt.y)
+                } else if event.clickCount == 1 && !event.modifierFlags.contains(.shift) {
+                    pressedWord = pt
+                }
+            case .leftMouseUp:
+                guard let pt = pressedWord else { return }
+                pressedWord = nil
+                // A second press belongs to the editor's word selection.
+                let click = DispatchWorkItem { cb(pt.x, pt.y) }
+                pendingClick = click
+                DispatchQueue.main.asyncAfter(deadline: .now() + NSEvent.doubleClickInterval, execute: click)
+            default:
+                cancelClick()
+            }
         }
     }
 
+    private func cancelClick() {
+        pressedWord = nil
+        pendingClick?.cancel()
+        pendingClick = nil
+    }
+
     func stopClicks() {
+        cancelClick()
         if let m = clickMonitor {
             NSEvent.removeMonitor(m)
             clickMonitor = nil
