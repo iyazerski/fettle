@@ -45,8 +45,7 @@ func TopCenterUnderPointer(float64, float64) (float64, float64, bool)   { return
 func OverWord(Rect, float64, float64, float64) (float64, float64, bool) { return 0, 0, false }
 func ShowUnderlines([]Line)                                             {}
 func HideUnderlines()                                                   {}
-func HitUnderline(float64, float64) (Line, bool)                        { return Line{}, false }
-func StartClickMonitor(func(float64, float64))                          {}
+func StartClickMonitor(func(*Line))                                     {}
 func StopClickMonitor()                                                 {}
 func AuthorizeDictation(cb func(DictationProblem))                      { cb(DictationUnavailable) }
 func StartDictation(*DictationHandler) DictationProblem                 { return DictationUnavailable }

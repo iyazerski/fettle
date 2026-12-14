@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - Underlines Overlay & Global Click Monitor
 
-public typealias FettleClickCallback = @convention(c) (Double, Double) -> Void
+public typealias FettleClickCallback = @convention(c) (Double, Double, Double, Double, Int64) -> Void
 
 private let underlineThickness: CGFloat = 2.0
 private let underlineGap: CGFloat = 1.0
@@ -25,7 +25,7 @@ private final class UnderlinesController {
     private var lines: [FettleLine] = []
     private var hitRects: [CGRect] = []
     private var clickMonitor: Any?
-    private var pressedUnderline: CGPoint?
+    private var pressedUnderline: FettleLine?
 
     func show(_ newLines: [FettleLine]) {
         if newLines.isEmpty {
@@ -68,8 +68,11 @@ private final class UnderlinesController {
             }
         }
         win.orderFrontRegardless()
-        // Extend the target up to the word's edge, never into the text.
-        hitRects = rects.map { $0.insetBy(dx: -underlineSlop, dy: -underlineGap) }
+        hitRects = zip(newLines, rects).map { line, bar in
+            CGRect(x: bar.minX - underlineSlop, y: bar.minY - underlineSlop,
+                   width: bar.width + 2 * underlineSlop,
+                   height: line.h + underlineGap + bar.height + underlineSlop)
+        }
         lines = newLines
     }
 
@@ -80,12 +83,6 @@ private final class UnderlinesController {
         hitRects.removeAll()
     }
 
-    func hit(x: Double, y: Double) -> FettleLine? {
-        let point = CGPoint(x: x, y: y)
-        guard let index = hitRects.firstIndex(where: { $0.contains(point) }) else { return nil }
-        return lines[index]
-    }
-
     func startClicks(_ cb: FettleClickCallback) {
         stopClicks()
         clickMonitor = NSEvent.addGlobalMonitorForEvents(
@@ -93,18 +90,19 @@ private final class UnderlinesController {
         ) { [self] event in
             switch event.type {
             case .leftMouseDown:
-                pressedUnderline = nil
-                let pt = NSEvent.mouseLocation
-                if hit(x: pt.x, y: pt.y) == nil {
-                    // Outside clicks still dismiss an open window immediately.
-                    cb(pt.x, pt.y)
-                } else if event.clickCount == 1 && !event.modifierFlags.contains(.shift) {
-                    pressedUnderline = pt
+                let point = NSEvent.mouseLocation
+                guard event.clickCount == 1, !event.modifierFlags.contains(.shift),
+                      let index = hitRects.firstIndex(where: { $0.contains(point) }) else {
+                    // A second press dismisses the preview without opening another.
+                    pressedUnderline = nil
+                    cb(0, 0, 0, 0, -1)
+                    return
                 }
+                pressedUnderline = lines[index]
             case .leftMouseUp:
-                guard let pt = pressedUnderline else { return }
+                guard let line = pressedUnderline else { return }
                 pressedUnderline = nil
-                cb(pt.x, pt.y)
+                cb(line.x, line.y, line.w, line.h, line.at)
             default:
                 pressedUnderline = nil
             }
@@ -167,37 +165,6 @@ public func fettle_underlines_hide() {
     DispatchQueue.main.async {
         UnderlinesController.shared.hide()
     }
-}
-
-@_cdecl("fettle_underlines_hit")
-public func fettle_underlines_hit(
-    _ x: Double,
-    _ y: Double,
-    _ outX: UnsafeMutablePointer<Double>,
-    _ outY: UnsafeMutablePointer<Double>,
-    _ outW: UnsafeMutablePointer<Double>,
-    _ outH: UnsafeMutablePointer<Double>,
-    _ outAt: UnsafeMutablePointer<Int64>
-) -> Int32 {
-    let write: (FettleLine?) -> Int32 = { hit in
-        guard let hit else { return 0 }
-        outX.pointee = hit.x
-        outY.pointee = hit.y
-        outW.pointee = hit.w
-        outH.pointee = hit.h
-        outAt.pointee = hit.at
-        return 1
-    }
-    if Thread.isMainThread {
-        return MainActor.assumeIsolated {
-            write(UnderlinesController.shared.hit(x: x, y: y))
-        }
-    }
-    var found: FettleLine?
-    DispatchQueue.main.sync {
-        found = UnderlinesController.shared.hit(x: x, y: y)
-    }
-    return write(found)
 }
 
 @_cdecl("fettle_clicks_start")

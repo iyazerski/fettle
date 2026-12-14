@@ -2,15 +2,13 @@
 
 package native
 
-import (
-	"sync"
-)
+import "sync"
 
 // --- Underlines & Global Click Monitor ---
 
 var (
 	clicksMu      sync.Mutex
-	clicksHandler func(x, y float64)
+	clicksHandler func(*Line)
 )
 
 func ShowUnderlines(lines []Line) {
@@ -41,19 +39,7 @@ func HideUnderlines() {
 	fnUnderlinesHide()
 }
 
-func HitUnderline(x, y float64) (Line, bool) {
-	if err := Init(); err != nil {
-		return Line{}, false
-	}
-	var r Rect
-	var at int64
-	if fnUnderlinesHit(x, y, &r.X, &r.Y, &r.W, &r.H, &at) == 0 {
-		return Line{}, false
-	}
-	return Line{Word: r, At: int(at)}, true
-}
-
-func StartClickMonitor(onClick func(x, y float64)) {
+func StartClickMonitor(onClick func(*Line)) {
 	if err := Init(); err != nil {
 		return
 	}

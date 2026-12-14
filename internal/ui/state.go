@@ -472,14 +472,18 @@ func (s *State) applyUnderlines() {
 			showUnderlines: func(runID uint64, lines []native.Line) {
 				s.post(func() { s.Checker.Show(runID, lines) })
 			},
-			underlineOpened: func(target Target, fix *Fix) {
-				s.post(func() { s.underlineOpened(target, fix) })
+			underlineOpened: func(clickID uint64, target Target, fix *Fix) {
+				s.post(func() {
+					if clickID == s.Checker.clickID {
+						s.underlineOpened(target, fix)
+					}
+				})
 			},
 			targetLocated: func(opened Ticket, found bool) {
 				s.post(func() { s.targetLocated(opened, found) })
 			},
-			clickedOutside: func(x, y float64) {
-				s.post(func() { s.clickedElsewhere(x, y) })
+			clickedOutside: func(line *native.Line) {
+				s.post(func() { s.clickedElsewhere(line) })
 			},
 		})
 	} else {
@@ -550,8 +554,11 @@ func (s *State) Show() {
 			}
 		}
 		s.winVisible.Store(true)
-		s.Win.Show()
-		if s.OverWord == nil {
+		if s.OverWord != nil {
+			// Keep the editor key so a second click can select the word.
+			s.Win.ShowInactive()
+		} else {
+			s.Win.Show()
 			s.Win.Focus()
 		}
 	})
