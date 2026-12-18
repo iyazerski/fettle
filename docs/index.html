@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fettle - Fix grammar, rewrite, translate, and dictate in any Mac app</title>
-  <meta name="description" content="Free, open-source Grammarly alternative for macOS. Fix grammar, rewrite tone, translate into 40 languages, or dictate in any Mac app with ChatGPT or local models.">
+  <meta name="description" content="Free, open-source Grammarly alternative for macOS. Fix grammar, rewrite, translate into 40 languages, or dictate offline in any Mac app.">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
 
@@ -27,7 +27,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Fettle",
-    "description": "Free, open-source writing assistant for macOS. Fix grammar, rewrite, translate, and dictate in any Mac app with your ChatGPT plan or local models.",
+    "description": "Free, open-source writing assistant for macOS. Fix grammar, rewrite, translate, and dictate offline in any Mac app.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "macOS 13 or later",
     "url": "https://iyazerski.github.io/fettle/",
@@ -746,8 +746,8 @@
           <li>
             <svg class="pillar-icon" aria-hidden="true"><use href="#icon-mic"/></svg>
             <div>
-              <h3>Private voice dictation</h3>
-              <p>Turn on Dictation in Settings → General, then click the mic. Your voice stays on your Mac. Requires Apple silicon and macOS 14 or later.</p>
+              <h3>Offline voice dictation</h3>
+              <p>Dictate in 25 European languages. Your voice stays on your Mac. Add names and terms to your vocabulary to help Fettle spell them.</p>
             </div>
           </li>
           <li>
@@ -820,7 +820,7 @@
               </tr>
               <tr>
                 <th scope="row">Voice dictation</th>
-                <td class="is-fettle" data-label="Fettle">Yes, offline on Apple silicon</td>
+                <td class="is-fettle" data-label="Fettle">Offline in 25 languages on Apple silicon (macOS 14+)</td>
                 <td data-label="LanguageTool">No</td>
                 <td data-label="ProWritingAid">No</td>
                 <td data-label="Grammarly">Not on Mac</td>
@@ -904,6 +904,13 @@
                 <li><strong>ChatGPT plan:</strong> sign in with the ChatGPT subscription you already have.</li>
                 <li><strong>API:</strong> OpenAI, OpenRouter, Ollama, LM Studio, or any OpenAI-compatible API.</li>
               </ul>
+            </div>
+          </details>
+
+          <details>
+            <summary>How do I use voice dictation?</summary>
+            <div class="faq-body">
+              <p>On a Mac with Apple silicon and macOS 14 or later, turn on <strong>Dictation</strong> in <strong>Settings → General</strong>. Fettle downloads about 556 MB once if needed. Click the mic to start speaking, then click it again to add the text. You don’t need an account or Apple Intelligence.</p>
             </div>
           </details>
 
