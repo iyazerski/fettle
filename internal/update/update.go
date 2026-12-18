@@ -13,10 +13,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/iyazerski/fettle/internal/appinfo"
 	"github.com/iyazerski/fettle/internal/loginitem"
 )
@@ -30,19 +31,23 @@ const (
 // ExchangeFunc atomically swaps two paths (renamex_np RENAME_SWAP on macOS).
 type ExchangeFunc func(a, b string) error
 
+// CompareUpdateVersions orders arbitrary strings, so validate the release tag first.
+var releaseVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+
 func Available(ctx context.Context, client *http.Client) (string, bool, error) {
 	latest, err := fetchLatest(ctx, client)
 	if err != nil {
 		return "", false, err
 	}
-	ok, err := isNewer(latest, appinfo.Version)
-	if err != nil {
-		return "", false, err
+	for _, v := range []string{latest, appinfo.Version} {
+		if !releaseVersion.MatchString(v) {
+			return "", false, fmt.Errorf("unexpected version %s", v)
+		}
 	}
-	if !ok {
+	if mygo.CompareUpdateVersions(latest, appinfo.Version) <= 0 {
 		return "", false, nil
 	}
-	return latest, true, nil
+	return strings.TrimPrefix(latest, "v"), true, nil
 }
 
 func fetchLatest(ctx context.Context, client *http.Client) (string, error) {
@@ -66,39 +71,7 @@ func fetchLatest(ctx context.Context, client *http.Client) (string, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
 		return "", fmt.Errorf("reading the latest release: %w", err)
 	}
-	return strings.TrimPrefix(release.TagName, "v"), nil
-}
-
-func isNewer(candidate, current string) (bool, error) {
-	c, err := parseSemver(candidate)
-	if err != nil {
-		return false, err
-	}
-	cur, err := parseSemver(current)
-	if err != nil {
-		return false, err
-	}
-	return slices.Compare(c[:], cur[:]) > 0, nil
-}
-
-func parseSemver(v string) ([3]int, error) {
-	v = strings.TrimPrefix(v, "v")
-	if i := strings.IndexAny(v, "-+"); i >= 0 {
-		v = v[:i]
-	}
-	parts := strings.Split(v, ".")
-	if len(parts) != 3 {
-		return [3]int{}, fmt.Errorf("unexpected version %s", v)
-	}
-	var out [3]int
-	for i, p := range parts {
-		n, err := strconv.Atoi(p)
-		if err != nil || n < 0 {
-			return [3]int{}, fmt.Errorf("unexpected version %s", v)
-		}
-		out[i] = n
-	}
-	return out, nil
+	return release.TagName, nil
 }
 
 func Install(ctx context.Context, client *http.Client, version string, exchange ExchangeFunc) (string, error) {

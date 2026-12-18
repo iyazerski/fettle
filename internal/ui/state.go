@@ -141,7 +141,6 @@ type State struct {
 	pickerKind        pickerKind
 	pickerWin         *mygo.Window
 	shortcutRecording bool
-	syncingForm       bool
 	quitting          bool
 	placing           int
 	winVisible        atomic.Bool
@@ -192,10 +191,7 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		DictTick:           ui.NewSignal(0),
 		onMain:             mygo.RunOnMain,
 		copyToClipboard:    func(text string) { mygo.Clipboard.WriteText(text) },
-	}
-	s.quitApp = func() {
-		s.quitting = true
-		mygo.App.Quit()
+		quitApp:            mygo.App.Quit,
 	}
 	s.Saver = NewSaver(cfg, cfgPath, func(err error) {
 		s.post(func() {
@@ -294,7 +290,7 @@ func (s *State) CreateWindow() *mygo.Window {
 		}
 	})
 	w.OnClose(func(e *mygo.CloseEvent) {
-		if s.quitting {
+		if e.Quitting {
 			return
 		}
 		e.PreventDefault()
@@ -449,9 +445,7 @@ func (s *State) ChangeShortcut(sc ui.KeyShortcut) {
 		s.registerSavedShortcut()
 		s.FormError = i18n.Fill(s.T().ShortcutFailed, err.Error())
 		prev, _ := ui.ParseKeyShortcut(s.Settings.Shortcut)
-		s.syncingForm = true
 		s.ShortcutSig.Set(prev)
-		s.syncingForm = false
 		s.bump()
 		return
 	}

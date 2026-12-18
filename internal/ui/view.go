@@ -76,19 +76,11 @@ func (st *State) View() {
 		})
 	})
 
-	ui.Watch(root.Size().Get, func(sz, _ ui.Size) {
-		st.syncWindowHeight(sz.Height)
+	ui.AfterFrame(func() {
+		if h := root.LayoutBounds().H; h > 0 {
+			st.resizeToContent(int(math.Ceil(float64(h))))
+		}
 	})
-	ui.Watch(st.Tick.Get, func(_, _ int) {
-		st.syncWindowHeight(root.Size().Peek().Height)
-	})
-}
-
-func (st *State) syncWindowHeight(contentH float32) {
-	if contentH <= 0 {
-		return
-	}
-	st.resizeToContent(int(math.Ceil(float64(contentH))))
 }
 
 func (st *State) headerView(lead func(), title string, tools func()) {

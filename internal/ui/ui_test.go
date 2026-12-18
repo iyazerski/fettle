@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -106,11 +107,20 @@ func TestMainViewAndClickableDiff(t *testing.T) {
 			buttons[node.Label] = mygoui.Point{X: float32(b.X + b.W/2), Y: float32(b.Y + b.H/2)}
 		}
 	}
-	for _, word := range []string{"Ths", "This"} {
+	for _, word := range []string{"Ths", "This", "fixd"} {
 		if _, ok := buttons[word]; !ok {
 			t.Fatalf("expected %q to be accessible as a button", word)
 		}
 	}
+	tester.Drag(buttons["Ths"], buttons["fixd"])
+	tester.Key(mygoui.Cmd, mygoui.KeyC)
+	if got := tester.Clipboard(); !strings.Contains(got, "is a") {
+		t.Fatalf("dragging from a correction copied %q", got)
+	}
+	if got, _ := st.Draft.Result(); got != "This is a fixed sentence." {
+		t.Fatalf("dragging accepted a correction: %q", got)
+	}
+
 	tester.ClickAt(buttons["Ths"])
 	res, ok := st.Draft.Result()
 	if !ok || res != "Ths is a fixed sentence." {
@@ -179,7 +189,6 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 func TestSettingsSwitchesPersist(t *testing.T) {
 	st := newTestState(t)
 	st.Page = PageSettings
-	st.Settings.Provider = settings.ProviderAPI
 	tester := mygoui.NewTester(st.View, settingsWidth, settingsMinH)
 	t.Cleanup(tester.Close)
 
@@ -188,6 +197,7 @@ func TestSettingsSwitchesPersist(t *testing.T) {
 		label string
 	}{
 		{SettingsWriting, st.T().FixRephrase},
+		{SettingsModel, st.T().ChatGPTPlan},
 		{SettingsModel, st.T().Reasoning},
 		{SettingsGeneral, st.T().MenuBar},
 	} {
@@ -204,6 +214,35 @@ func TestSettingsSwitchesPersist(t *testing.T) {
 	got := settings.Load(st.SettingsPath)
 	if got.FixRephrase || !got.ReasoningEnabled || got.MenuBar {
 		t.Fatalf("saved switches: rephrase=%v, reasoning=%v, menu bar=%v", got.FixRephrase, got.ReasoningEnabled, got.MenuBar)
+	}
+}
+
+func TestShortcutOnlySavesUserEdits(t *testing.T) {
+	st := newTestState(t)
+	st.Page = PageSettings
+	st.SelectSettingsTab(SettingsGeneral)
+	tester := mygoui.NewTester(st.View, settingsWidth, settingsMinH)
+	t.Cleanup(tester.Close)
+	tester.Frame()
+
+	shortcut := st.ShortcutSig.Peek()
+	st.ShortcutSig.Set(mygoui.KeyShortcut{})
+	tester.Frame()
+	if st.Settings.Shortcut == "" {
+		t.Fatal("refreshing the recorder cleared the saved shortcut")
+	}
+	st.ShortcutSig.Set(shortcut)
+	tester.Frame()
+
+	if err := tester.Click(st.T().OpenFettle); err != nil {
+		t.Fatal(err)
+	}
+	tester.Key(0, mygoui.KeyBackspace)
+	if err := st.Saver.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	if got := settings.Load(st.SettingsPath).Shortcut; got != "" {
+		t.Fatalf("cleared shortcut saved as %q", got)
 	}
 }
 
