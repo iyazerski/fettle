@@ -16,7 +16,7 @@ type Recording struct {
 }
 
 // Append consumes one audio tap and returns the waveform level and whether
-// the recording reached Quill's five-minute or 32 MiB limit.
+// the recording reached Sten's five-minute or 32 MiB limit.
 func (r *Recording) Append(samples []float32, rate int) (level float32, full bool) {
 	if r.SampleRate != 0 && r.SampleRate != rate {
 		return 0, true

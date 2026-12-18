@@ -16,7 +16,7 @@ import (
 
 // Run the test executable as a local protocol peer, without downloading a model.
 func TestMain(m *testing.M) {
-	if os.Getenv("FETTLE_TEST_QUILL") == "1" {
+	if os.Getenv("FETTLE_TEST_STEN") == "1" {
 		switch os.Args[1] {
 		case "install":
 			fmt.Println(`{"progress":42}`)
@@ -60,12 +60,12 @@ func serve() {
 	}
 }
 
-func TestQuill(t *testing.T) {
+func TestSten(t *testing.T) {
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("FETTLE_TEST_QUILL", "1")
+	t.Setenv("FETTLE_TEST_STEN", "1")
 	client := dictation.Client{Binary: binary}
 	defer client.Close()
 	var progress int

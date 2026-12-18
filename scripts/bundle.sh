@@ -26,7 +26,7 @@ cp "$binary" "$app/Contents/MacOS/$executable"
 cp "$dylib" "$app/Contents/Frameworks/libfettle_native.dylib"
 cp assets/Fettle.icns "$app/Contents/Resources/Fettle.icns"
 cp LICENSE THIRD_PARTY_LICENSES.md "$app/Contents/Resources/"
-scripts/quill.sh "$app"
+scripts/sten.sh "$app"
 sed -e "s/@VERSION@/$version/g" -e "s/@NAME@/$name/g" -e "s/@BUNDLE_ID@/$id/g" \
   -e "s/@EXECUTABLE@/$executable/g" assets/Info.plist >"$app/Contents/Info.plist"
 
@@ -43,7 +43,7 @@ case "${FETTLE_SIGN_IDENTITY:-}" in
 esac
 
 # Sign nested code before the app bundle.
-codesign "${sign_base[@]}" --identifier "$id.quill-speech" "$app/Contents/Helpers/quill-speech"
+codesign "${sign_base[@]}" --identifier "$id.sten" "$app/Contents/Helpers/sten"
 codesign "${sign_base[@]}" "$app/Contents/Frameworks/libfettle_native.dylib"
 codesign "${sign_app[@]}" "$app"
 echo "$app"
