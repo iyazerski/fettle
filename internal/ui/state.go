@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/iyazerski/fettle/internal/appinfo"
+	"github.com/iyazerski/fettle/internal/dictation"
 	"github.com/iyazerski/fettle/internal/i18n"
 	"github.com/iyazerski/fettle/internal/llm"
 	"github.com/iyazerski/fettle/internal/loginitem"
@@ -105,6 +106,7 @@ type State struct {
 	Step        OnboardingStep
 	Draft       Draft
 	Dict        DictationState
+	speech      speechState
 	Models      ModelsState
 	Login       LoginState
 	Update      UpdateState
@@ -133,6 +135,8 @@ type State struct {
 	AtLoginSig         *ui.Signal[bool]
 	MenuBarSig         *ui.Signal[bool]
 	UnderlineSig       *ui.Signal[bool]
+	DictationSig       *ui.Signal[bool]
+	DictationNote      *ui.Signal[bool]
 	DarkSig            *ui.Signal[bool]
 	Tick               *ui.Signal[int]
 	AnswerTick         *ui.Signal[int]
@@ -185,6 +189,9 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		AtLoginSig:         ui.NewSignal(loginitem.Enabled()),
 		MenuBarSig:         ui.NewSignal(cfg.MenuBar),
 		UnderlineSig:       ui.NewSignal(cfg.UnderlineMistakes),
+		DictationSig:       ui.NewSignal(cfg.DictationEnabled),
+		DictationNote:      ui.NewSignal(false),
+		speech:             speechState{client: dictation.Bundled(), supported: native.DictationSupported()},
 		DarkSig:            ui.NewSignal(false),
 		Tick:               ui.NewSignal(0),
 		AnswerTick:         ui.NewSignal(0),
@@ -237,6 +244,9 @@ func (s *State) IsDark() bool {
 }
 
 func (s *State) Started(background bool) {
+	if s.Settings.DictationEnabled {
+		s.prepareSpeech()
+	}
 	s.DarkSig.Set(mygo.Theme.IsDark())
 	mygo.Theme.OnUpdated(func() {
 		s.DarkSig.Set(mygo.Theme.IsDark())
@@ -595,6 +605,7 @@ func (s *State) showText(origin Origin) {
 	s.OverWord = word
 	s.Capturing = false
 	s.Origin = origin
+	s.cancelDictation()
 	s.Stop()
 	s.Page = PageMain
 	s.closePicker()
@@ -635,7 +646,7 @@ func (s *State) Quitting() {
 	s.Draft.Cancel()
 	s.cancelModels()
 	s.CancelSignIn()
-	s.cancelDictation()
+	s.stopSpeech()
 	s.Checker.Quit()
 	s.unregisterShortcut()
 	if err := s.Saver.Flush(); err != nil {

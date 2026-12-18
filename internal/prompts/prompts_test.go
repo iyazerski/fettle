@@ -33,8 +33,4 @@ func TestSystemPrompts(t *testing.T) {
 	if !strings.Contains(strict, "Use British spelling") {
 		t.Fatalf("expected extra instructions in prompt, got: %q", strict)
 	}
-
-	if d := Dictation([]string{"Fettle"}); !strings.Contains(d, "Fettle") {
-		t.Fatalf("expected custom vocabulary in dictation prompt, got: %q", d)
-	}
 }

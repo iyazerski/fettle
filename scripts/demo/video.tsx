@@ -124,8 +124,8 @@ const CAPTIONS = [
   {
     title1: "Speak instead",
     title2: "of type.",
-    body: "Dictate, and Fettle drops ums, repeats, and false starts and adds punctuation.",
-    note: "Uses Apple's speech recognition, on-device when supported.",
+    body: "Click the mic to turn speech into text right on your Mac.",
+    note: "Turn on Dictation in Settings → General. Requires Apple silicon and macOS 14 or later.",
   },
 ]
 

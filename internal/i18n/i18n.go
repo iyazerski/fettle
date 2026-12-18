@@ -103,9 +103,14 @@ type Strings struct {
 	Clear               string
 	Dictate             string
 	StopDictating       string
-	SpeechOff           string
+	Dictation           string
+	EnableDictation     string
+	DictationHint       string
+	DictationRequires   string
+	DictationProgress   string
+	DictationSetupErr   string
 	MicrophoneOff       string
-	SpeechUnavailable   string
+	MicUnavailable      string
 	DictationFailed     string
 	Back                string
 	Settings            string
@@ -155,7 +160,7 @@ type Strings struct {
 	OnDeviceNotEligible string
 	OnDeviceTurnedOff   string
 	OnDeviceNotReady    string
-	OpenSystemSettings  string
+	OpenSettings        string
 	TooLong             string
 	UnsupportedLanguage string
 	Declined            string

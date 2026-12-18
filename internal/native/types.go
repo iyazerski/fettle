@@ -26,15 +26,6 @@ type DictationProblem int32
 
 const (
 	DictationOK            DictationProblem = 0
-	DictationSpeechOff     DictationProblem = 1
-	DictationMicrophoneOff DictationProblem = 2
-	DictationUnavailable   DictationProblem = 3
-	DictationFailed        DictationProblem = 4
+	DictationMicrophoneOff DictationProblem = 1
+	DictationUnavailable   DictationProblem = 2
 )
-
-type DictationHandler struct {
-	OnWords func(text string, pause bool)
-	OnLevel func(level float32)
-	OnDone  func()
-	OnError func(msg string)
-}

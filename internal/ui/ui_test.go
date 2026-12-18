@@ -186,6 +186,72 @@ func TestSettingsAndOnboardingViewsRender(t *testing.T) {
 	}
 }
 
+func TestDisabledDictationShowsNoteWithoutMovingTheMic(t *testing.T) {
+	st := newTestState(t)
+	st.speech.supported = true
+	st.SourceSig.Set("Keep this.")
+	tester := mygoui.NewTester(st.View, panelWidth, 170)
+	t.Cleanup(tester.Close)
+	tester.Frame()
+	mic, ok := tester.Find(st.T().Dictate)
+	if !ok || st.Settings.DictationEnabled {
+		t.Fatal("expected the mic with dictation off by default")
+	}
+	if err := tester.Click(st.T().Dictate); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+	note, ok := tester.Find(st.T().EnableDictation)
+	if !ok || note.Y+note.H > mic.Y || !tester.HasExactText(st.T().OpenSettings) {
+		t.Fatalf("missing setup popover above the mic: note=%v mic=%v", note, mic)
+	}
+	if moved, _ := tester.Find(st.T().Dictate); mic != moved || st.Dict.Kind != DictationNone || st.SourceSig.Peek() != "Keep this." {
+		t.Fatal("opening the note changed the editor or started dictation")
+	}
+	tester.Key(0, mygoui.KeyEscape)
+	tester.Frame()
+	if tester.HasExactText(st.T().EnableDictation) {
+		t.Fatal("Escape didn't dismiss the note")
+	}
+}
+
+func TestDictationSetupFailureCanBeDisabled(t *testing.T) {
+	st := newTestState(t)
+	st.speech.supported = true
+	st.speech.client.Binary = filepath.Join(t.TempDir(), "missing")
+	posts := make(chan func())
+	st.onMain = func(fn func()) {
+		done := make(chan struct{})
+		posts <- func() { fn(); close(done) }
+		<-done
+	}
+	st.Page = PageSettings
+	st.SelectSettingsTab(SettingsGeneral)
+	tester := mygoui.NewTester(st.View, settingsWidth, settingsMinH)
+	t.Cleanup(tester.Close)
+	tester.Frame()
+	if err := tester.Click(st.T().Dictation); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case fn := <-posts:
+		fn()
+	case <-time.After(5 * time.Second):
+		t.Fatal("no setup result")
+	}
+	tester.Frame()
+	if !tester.HasExactText(st.T().DictationSetupErr) {
+		t.Fatal("expected setup help instead of a raw error")
+	}
+	if err := tester.Click(st.T().Dictation); err != nil {
+		t.Fatal(err)
+	}
+	tester.Frame()
+	if st.Settings.DictationEnabled || !tester.HasExactText(st.T().DictationHint) {
+		t.Fatal("expected the opt-in hint again")
+	}
+}
+
 func TestSettingsSwitchesPersist(t *testing.T) {
 	st := newTestState(t)
 	st.Page = PageSettings

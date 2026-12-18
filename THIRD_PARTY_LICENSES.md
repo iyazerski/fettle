@@ -1,6 +1,8 @@
 # Third-party licenses
 
-Fettle is built from the open-source Go modules below.
+Fettle bundles [Quill Speech v0.1.0](https://github.com/iyazerski/quill-speech) (MIT) and its FluidAudio dependency (Apache-2.0). See `Contents/Resources/quill-notices.txt` in the app for the full notices. [Ribbon 1 Clean](https://huggingface.co/OpenWhispr/ribbon-1) is downloaded separately under [AGPL-3.0](https://huggingface.co/OpenWhispr/ribbon-1/blob/main/LICENSE).
+
+Fettle also uses the open-source Go modules below.
 
 ## github.com/ebitengine/purego v0.11.3
 

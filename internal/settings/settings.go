@@ -145,6 +145,7 @@ type Settings struct {
 	Shortcut           string        `json:"shortcut"`
 	Appearance         Appearance    `json:"appearance"`
 	UnderlineMistakes  bool          `json:"underline_mistakes"`
+	DictationEnabled   bool          `json:"dictation_enabled"`
 	FixRephrase        bool          `json:"fix_rephrase"`
 	FixInstructions    string        `json:"fix_instructions"`
 	CustomVocabulary   []string      `json:"custom_vocabulary"`

@@ -79,18 +79,16 @@ var (
 	fnClicksStart    func(cb uintptr)
 	fnClicksStop     func()
 
+	fnDictationSupported func() int32
 	fnDictationAuthorize func(reqID uint64, cb uintptr)
-	fnDictationStart     func(reqID uint64, onWords, onLevel, onError uintptr) int32
+	fnDictationStart     func(reqID uint64, onAudio uintptr) int32
 	fnDictationStop      func()
-	fnDictationCancel    func()
 
 	cbOnDeviceDelta uintptr
 	cbOnDeviceDone  uintptr
 	cbClicks        uintptr
 	cbDictAuth      uintptr
-	cbDictWords     uintptr
-	cbDictLevel     uintptr
-	cbDictError     uintptr
+	cbDictAudio     uintptr
 )
 
 func Init() error {
@@ -159,10 +157,10 @@ func Init() error {
 		reg(&fnUnderlinesHide, "fettle_underlines_hide")
 		reg(&fnClicksStart, "fettle_clicks_start")
 		reg(&fnClicksStop, "fettle_clicks_stop")
+		reg(&fnDictationSupported, "fettle_dictation_supported")
 		reg(&fnDictationAuthorize, "fettle_dictation_authorize")
 		reg(&fnDictationStart, "fettle_dictation_start")
 		reg(&fnDictationStop, "fettle_dictation_stop")
-		reg(&fnDictationCancel, "fettle_dictation_cancel")
 
 		registerCallbacks()
 	})
@@ -205,15 +203,6 @@ func copyString(ptr *byte, length int) string {
 		return ""
 	}
 	return strings.Clone(unsafe.String(ptr, length))
-}
-
-func dictationHandler(id uint64) *DictationHandler {
-	dictMu.Lock()
-	defer dictMu.Unlock()
-	if dictActiveID != id {
-		return nil
-	}
-	return dictActive
 }
 
 func registerCallbacks() {
@@ -289,28 +278,12 @@ func registerCallbacks() {
 		return 0
 	})
 
-	cbDictWords = purego.NewCallback(func(reqID uint64, ptr *byte, length int, pause, isFinal int32) uintptr {
-		if h := dictationHandler(reqID); h != nil {
-			if ptr != nil || isFinal == 0 {
-				h.OnWords(copyString(ptr, length), pause != 0)
-			}
-			if isFinal != 0 {
-				h.OnDone()
-			}
-		}
-		return 0
-	})
-
-	cbDictLevel = purego.NewCallback(func(reqID uint64, level float32) uintptr {
-		if h := dictationHandler(reqID); h != nil {
-			h.OnLevel(level)
-		}
-		return 0
-	})
-
-	cbDictError = purego.NewCallback(func(reqID uint64, ptr *byte, length int) uintptr {
-		if h := dictationHandler(reqID); h != nil {
-			h.OnError(copyString(ptr, length))
+	cbDictAudio = purego.NewCallback(func(reqID uint64, ptr *float32, count, rate int) uintptr {
+		dictMu.Lock()
+		defer dictMu.Unlock()
+		if dictActiveID == reqID && dictLevel != nil {
+			level, full := recording.Append(unsafe.Slice(ptr, count), rate)
+			dictLevel(level, full)
 		}
 		return 0
 	})

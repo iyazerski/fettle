@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/iyazerski/fettle/internal/dictation"
 	"github.com/iyazerski/fettle/internal/llm"
 	"github.com/iyazerski/fettle/internal/rich"
 	"github.com/iyazerski/fettle/internal/settings"
@@ -48,9 +49,9 @@ func HideUnderlines()                                                   {}
 func StartClickMonitor(func(*Line))                                     {}
 func StopClickMonitor()                                                 {}
 func AuthorizeDictation(cb func(DictationProblem))                      { cb(DictationUnavailable) }
-func StartDictation(*DictationHandler) DictationProblem                 { return DictationUnavailable }
-func StopDictation()                                                    {}
-func CancelDictation()                                                  {}
+func DictationSupported() bool                                          { return false }
+func StartDictation(func(float32, bool)) DictationProblem               { return DictationUnavailable }
+func StopDictation() dictation.Recording                                { return dictation.Recording{} }
 func NewAXApps() *AXApps                                                { return &AXApps{} }
 func (*AXApps) Close()                                                  {}
 func (*AXApps) Focused() (AXFocus, bool)                                { return AXFocus{}, false }

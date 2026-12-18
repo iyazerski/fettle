@@ -20,7 +20,6 @@ compile_one() {
     -framework CoreGraphics \
     -framework Foundation \
     -framework Security \
-    -framework Speech \
     -o "$dest" \
     swift/*.swift
 }

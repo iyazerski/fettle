@@ -23,7 +23,7 @@ A lightweight native Mac app that works in any app — no account, no subscripti
 - **Underlines as you type.** Marks mistakes in Mail, Slack, Notes, Chrome, and most Mac apps. Click an underline to fix it, or click any change to keep your original wording.
 - **Fix & rewrite in place.** Select text and press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>E</kbd>, then put the result back with <kbd>⌘</kbd><kbd>↩</kbd>. Keeps your voice, links, and formatting, and rewrites to **Formal**, **Friendly**, **Shorter**, or **Clearer** in one click.
 - **Translate in 40 languages.** Natural translations right where you write, preserving names, tone, and formatting.
-- **Clean voice dictation.** Click the mic and speak using Apple's speech recognition (on-device when supported). Fettle drops ums, repeats, and false starts and adds punctuation.
+- **Private dictation.** Turn on **Settings → General → Dictation**, then click the mic to speak. Your voice stays on your Mac. Fettle uses your custom vocabulary to help spell names and terms.
 - **Private, open source, your choice of AI.** Works with your ChatGPT plan, OpenAI, OpenRouter, or local models via Apple Intelligence (macOS 26), Ollama, or LM Studio. No analytics or server of its own; credentials stay in the macOS Keychain ([privacy](PRIVACY.md)).
 
 <a id="get-started"></a>
@@ -64,6 +64,12 @@ Any app where you can select and copy text with <kbd>⌘</kbd><kbd>C</kbd> (**Re
 
 </details>
 <details>
+<summary><b>What do I need for dictation?</b></summary>
+
+An Apple silicon Mac with macOS 14 or later. Dictation is off by default. Turning it on downloads about 556 MB once, unless another app such as Piron has already done so. Allow microphone access when you first click the mic. Speak for up to five minutes, then click again to add the text. Dictation works offline in 25 European languages. You don’t need Apple Intelligence or a sign-in.
+
+</details>
+<details>
 <summary><b>Why does Fettle say Apple Intelligence isn't ready?</b></summary>
 
 Turn it on in **System Settings → Apple Intelligence & Siri**. Your Mac and Siri must use the same supported language, and macOS may need a few minutes to finish downloading the model.
@@ -90,7 +96,7 @@ Not yet. Fettle runs on macOS 13+ on both Apple silicon and Intel Macs (Apple's 
 
 ## Build from source
 
-Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs.
+Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs. Bundling downloads the pinned [Quill Speech v0.1.0](https://github.com/iyazerski/quill-speech/releases/tag/v0.1.0) helper and verifies its SHA-256. No speech model is bundled.
 
 ```sh
 make dev       # build Fettle Dev.app, a debug copy that runs beside Fettle
