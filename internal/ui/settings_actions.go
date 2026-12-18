@@ -66,6 +66,7 @@ type UpdateState struct {
 // --- Settings & Onboarding Actions ---
 
 func (s *State) OpenSettings() {
+	s.cancelDictation()
 	s.setTrusted(native.AccessibilityTrusted())
 	s.OnDeviceStat = s.OnDevice.Availability()
 	s.AtLoginSig.Set(loginitem.Enabled())

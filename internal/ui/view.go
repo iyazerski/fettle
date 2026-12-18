@@ -138,7 +138,7 @@ func (st *State) mainView() {
 func (st *State) sourceView() {
 	t := st.T()
 	if st.Dict.Kind == DictationListening || st.Dict.Kind == DictationWriting {
-		if st.Dict.Kind == DictationListening && !st.Dict.Stopping {
+		if st.Dict.Kind == DictationListening {
 			st.recorderView(func() {
 				ui.PrimaryButton("").
 					Label(t.StopDictating).
@@ -193,6 +193,9 @@ func (st *State) sourceView() {
 
 		ui.Row().Style(s.Gap(2), s.PaddingTop(2), s.NoShrink(true)).Children(func() {
 			micBtn := iconBtn(iconMic, t.Dictate, false, st.Dictate)
+			if !st.speech.ready {
+				st.dictationNote(micBtn)
+			}
 			if asking {
 				micBtn.Disabled(true)
 			}
@@ -201,6 +204,28 @@ func (st *State) sourceView() {
 			})
 		})
 	})
+}
+
+func (st *State) dictationNote(mic ui.Element) {
+	t := st.T()
+	ui.Popover(mic, st.DictationNote, func(panel ui.Element) {
+		panel.Style(s.Padding(7, 12), s.Radius(10))
+		ui.Row().Style(s.Align(s.Center), s.Gap(12), s.MaxWidth(364)).Children(func() {
+			message := st.dictationHint()
+			if st.speech.supported && !st.Settings.DictationEnabled {
+				message = t.EnableDictation
+			}
+			ui.Text(message).Style(s.FontSize(12))
+			if st.speech.supported {
+				ui.Link(t.OpenSettings, "").Style(s.NoShrink(true), s.FontSize(12)).
+					OnClick(func() { st.OpenSettingsTab(SettingsGeneral) })
+			}
+		})
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Right(7), s.Bottom(-6), s.Size(10), s.Rotate(45),
+			s.Background(s.Palette.Background), s.BorderWidth(0, 1, 1, 0), s.BorderColor(s.Palette.Border),
+		)
+	}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 9})
 }
 
 func (st *State) recorderView(trailing func()) {
@@ -220,7 +245,7 @@ func (st *State) recorderView(trailing func()) {
 			ui.Dynamic(func() {
 				_ = st.DictTick.Get()
 				took := st.Dict.Took
-				if st.Dict.Kind == DictationListening && !st.Dict.Stopping {
+				if st.Dict.Kind == DictationListening {
 					took = time.Since(st.Dict.StartedAt)
 				}
 				secs := int(took.Seconds())

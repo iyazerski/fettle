@@ -6,12 +6,13 @@ Fettle has no accounts, analytics, ads, or crash reporting. It doesn't collect d
 
 - **On this Mac (Apple Intelligence):** nothing. Text stays on your Mac.
 - **Other AI models:** the text you fix, rewrite, or translate goes directly from your Mac to the provider you chose (OpenAI if you sign in with ChatGPT, or the API URL you entered, such as OpenRouter, Ollama, or LM Studio). If you turn on **Underline mistakes** in Settings, paragraphs you edit are sent to your chosen provider when you pause typing.
-- **Voice dictation:** uses Apple's speech recognition, on-device when macOS supports your language, otherwise on Apple's servers.
+- **Voice dictation (off by default):** Turning it on downloads [Ribbon 1 Clean](https://huggingface.co/OpenWhispr/ribbon-1) from Hugging Face if needed. Quill Speech turns your speech into text on your Mac, using your custom vocabulary. Fettle doesn't save recordings or send audio or text to a provider for dictation. If you then fix, rewrite, or translate the text, the usual provider settings apply.
 - **Update checks:** Fettle only contacts GitHub when you click **Check for updates** in Settings. GitHub sees your IP address, as it does for any download. See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
 
 ## What stays on your Mac
 
 - Your ChatGPT sign-in and API keys are stored in the macOS Keychain.
+- Quill Speech shares its files across apps in `~/Library/Application Support/Quill Speech/models`. Turning dictation off leaves them there.
 - Your preferences are saved in `~/Library/Application Support/Fettle/`.
 - Fettle restores your clipboard after copying and pasting.
 

@@ -482,6 +482,12 @@ func (st *State) generalSettingsPane() {
 		dividerView()
 		switchRow(t.MenuBar, "", st.MenuBarSig, st.ToggleMenuBar)
 		dividerView()
+		if st.speech.supported {
+			switchRow(t.Dictation, st.dictationHint(), st.DictationSig, st.ToggleDictation)
+		} else {
+			compactRow(t.Dictation, t.DictationRequires, func() { ui.Icon(iconMic).Style(s.Size(14)) })
+		}
+		dividerView()
 		compactRow(t.Accessibility, "", func() {
 			st.accessibilityControl()
 		})
@@ -642,7 +648,7 @@ func (st *State) onDeviceStatusView() {
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 		noteView(onDeviceStatusMsg(t, st.OnDeviceStat), !fixable)
 		if fixable {
-			ui.Button(t.OpenSystemSettings).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() {
+			ui.Button(t.OpenSettings).Style(s.Radius(8), s.Padding(4, 10)).OnClick(func() {
 				st.OpenAppleIntelligence()
 			})
 		}

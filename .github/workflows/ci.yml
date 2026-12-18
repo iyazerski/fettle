@@ -32,7 +32,7 @@ jobs:
         run: |
           # purego is the only external Go module used by the native bridge.
           if [[ "$EVENT_NAME" == pull_request ]] &&
-            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ scripts/build-native.sh scripts/bundle.sh assets/ .github/workflows/ci.yml &&
+            git diff --quiet HEAD^1 HEAD -- swift/ internal/native/ internal/dictation/ scripts/build-native.sh scripts/bundle.sh scripts/quill.sh assets/ .github/workflows/ci.yml &&
             git diff --quiet -G 'github\.com/ebitengine/purego([[:space:]]|$)' HEAD^1 HEAD -- go.mod go.sum; then
             echo 'native=false' >> "$GITHUB_OUTPUT"
           else
@@ -87,3 +87,5 @@ jobs:
           plutil -lint build/Fettle.app/Contents/Info.plist
           plutil -lint assets/entitlements.plist
           codesign --verify --strict --deep build/Fettle.app
+          test -s build/Fettle.app/Contents/Resources/quill-notices.txt
+          QUILL_MODEL_DIR="$RUNNER_TEMP/empty-models" build/Fettle.app/Contents/Helpers/quill-speech status | grep -Fx '{"installed":false}'

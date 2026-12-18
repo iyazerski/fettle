@@ -24,6 +24,7 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 	s.Provider = ProviderAPI
 	s.APIModel = "gpt-x"
 	s.ReasoningEnabled = true
+	s.DictationEnabled = true
 	s.FixRephrase = false
 	s.FixInstructions = "Use British spelling"
 	s.AddVocabulary("Fettle, mygo\nFettle")
@@ -65,7 +66,7 @@ func TestSettingsPersistPrivatelyWithoutCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded := Load(path)
-	if loaded.APIBase != "http://x" || loaded.Shortcut != appinfo.DefaultShortcut() || !loaded.MenuBar || !loaded.FixRephrase || loaded.CustomVocabulary == nil {
+	if loaded.APIBase != "http://x" || loaded.Shortcut != appinfo.DefaultShortcut() || !loaded.MenuBar || !loaded.FixRephrase || loaded.DictationEnabled || loaded.CustomVocabulary == nil {
 		t.Fatalf("partial load failed: %+v", loaded)
 	}
 

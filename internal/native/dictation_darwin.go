@@ -4,6 +4,8 @@ package native
 
 import (
 	"sync"
+
+	"github.com/iyazerski/fettle/internal/dictation"
 )
 
 // --- Dictation ---
@@ -11,9 +13,14 @@ import (
 var (
 	dictMu       sync.Mutex
 	dictAuthReqs = map[uint64]func(DictationProblem){}
-	dictActive   *DictationHandler
+	dictLevel    func(float32, bool)
+	recording    dictation.Recording
 	dictActiveID uint64
 )
+
+func DictationSupported() bool {
+	return Init() == nil && fnDictationSupported() != 0
+}
 
 func AuthorizeDictation(done func(DictationProblem)) {
 	if err := Init(); err != nil {
@@ -27,39 +34,30 @@ func AuthorizeDictation(done func(DictationProblem)) {
 	fnDictationAuthorize(id, cbDictAuth)
 }
 
-func StartDictation(h *DictationHandler) DictationProblem {
+// onLevel runs on the audio thread and must not block.
+func StartDictation(onLevel func(float32, bool)) DictationProblem {
 	if err := Init(); err != nil {
 		return DictationUnavailable
 	}
 	id := nextReqID.Add(1)
 	dictMu.Lock()
-	dictActive = h
+	dictLevel = onLevel
 	dictActiveID = id
+	recording = dictation.Recording{}
 	dictMu.Unlock()
-	rc := DictationProblem(fnDictationStart(id, cbDictWords, cbDictLevel, cbDictError))
+	rc := DictationProblem(fnDictationStart(id, cbDictAudio))
 	if rc != DictationOK {
-		dictMu.Lock()
-		if dictActiveID == id {
-			dictActive = nil
-		}
-		dictMu.Unlock()
+		StopDictation()
 	}
 	return rc
 }
 
-func StopDictation() {
-	if err := Init(); err != nil {
-		return
-	}
+func StopDictation() dictation.Recording {
 	fnDictationStop()
-}
-
-func CancelDictation() {
-	if err := Init(); err != nil {
-		return
-	}
 	dictMu.Lock()
-	dictActive = nil
-	dictMu.Unlock()
-	fnDictationCancel()
+	defer dictMu.Unlock()
+	dictLevel = nil
+	result := recording
+	recording = dictation.Recording{}
+	return result
 }
