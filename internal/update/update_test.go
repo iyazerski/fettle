@@ -1,22 +1,42 @@
 package update
 
-import "testing"
+import (
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"testing"
 
-func TestIsNewer(t *testing.T) {
-	cases := []struct {
-		cand, cur string
-		want      bool
+	"github.com/iyazerski/fettle/internal/appinfo"
+)
+
+type releaseTag string
+
+func (tag releaseTag) RoundTrip(*http.Request) (*http.Response, error) {
+	body := fmt.Sprintf(`{"tag_name":%q}`, tag)
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+}
+
+func TestAvailable(t *testing.T) {
+	current := appinfo.Version
+	t.Cleanup(func() { appinfo.Version = current })
+	appinfo.Version = "0.6.9"
+
+	for _, tc := range []struct {
+		tag     string
+		want    string
+		wantErr bool
 	}{
-		{"0.6.0", "0.5.0", true},
-		{"0.5.1", "0.5.0", true},
-		{"1.0.0", "0.9.9", true},
-		{"0.5.0", "0.5.0", false},
-		{"0.4.9", "0.5.0", false},
-	}
-	for _, tc := range cases {
-		got, err := isNewer(tc.cand, tc.cur)
-		if err != nil || got != tc.want {
-			t.Errorf("isNewer(%q, %q) = (%v, %v), want %v", tc.cand, tc.cur, got, err, tc.want)
+		{"v0.6.10", "0.6.10", false},
+		{"v0.6.9+build", "", false},
+		{"v0.6.9-beta.1", "", false},
+		{"v0.5.10", "", false},
+		{"latest", "", true},
+	} {
+		client := &http.Client{Transport: releaseTag(tc.tag)}
+		got, ok, err := Available(t.Context(), client)
+		if got != tc.want || ok != (tc.want != "") || (err != nil) != tc.wantErr {
+			t.Errorf("release %q: got (%q, %v, %v)", tc.tag, got, ok, err)
 		}
 	}
 }

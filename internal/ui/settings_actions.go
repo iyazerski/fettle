@@ -68,7 +68,6 @@ type UpdateState struct {
 func (s *State) OpenSettings() {
 	s.setTrusted(native.AccessibilityTrusted())
 	s.OnDeviceStat = s.OnDevice.Availability()
-	s.syncingForm = true
 	s.AtLoginSig.Set(loginitem.Enabled())
 	s.ProviderIdx.Set(providerIndex(s.Settings.Provider))
 	s.AppearanceIdx.Set(appearanceIndex(s.Settings.Appearance))
@@ -84,7 +83,6 @@ func (s *State) OpenSettings() {
 	if sc, err := ui.ParseKeyShortcut(s.Settings.Shortcut); err == nil {
 		s.ShortcutSig.Set(sc)
 	}
-	s.syncingForm = false
 
 	if s.Update.Kind == UpdateLatest {
 		s.Update = UpdateState{Kind: UpdateIdle}
@@ -176,7 +174,7 @@ func (s *State) SetProvider(p settings.Provider) {
 }
 
 func (s *State) SetReasoning(on bool) {
-	if s.syncingForm || s.Settings.ReasoningEnabled == on {
+	if s.Settings.ReasoningEnabled == on {
 		return
 	}
 	s.Settings.ReasoningEnabled = on
@@ -210,9 +208,6 @@ func (s *State) PickAppLanguage(name string) {
 }
 
 func (s *State) APIEdited() {
-	if s.syncingForm {
-		return
-	}
 	base := strings.TrimSpace(s.APIBaseSig.Get())
 	if s.Settings.APIBase != base {
 		s.Settings.APIBase = base
@@ -330,9 +325,6 @@ func (s *State) SignOut() {
 }
 
 func (s *State) ToggleAtLogin(on bool) {
-	if s.syncingForm {
-		return
-	}
 	var err error
 	if on {
 		err = loginitem.Enable()
@@ -341,9 +333,7 @@ func (s *State) ToggleAtLogin(on bool) {
 	}
 	if err != nil {
 		s.FormError = err.Error()
-		s.syncingForm = true
 		s.AtLoginSig.Set(loginitem.Enabled())
-		s.syncingForm = false
 	} else {
 		s.FormError = ""
 	}
@@ -351,7 +341,7 @@ func (s *State) ToggleAtLogin(on bool) {
 }
 
 func (s *State) ToggleMenuBar(on bool) {
-	if s.syncingForm || s.Settings.MenuBar == on {
+	if s.Settings.MenuBar == on {
 		return
 	}
 	s.Settings.MenuBar = on
@@ -361,7 +351,7 @@ func (s *State) ToggleMenuBar(on bool) {
 }
 
 func (s *State) ToggleUnderlines(on bool) {
-	if s.syncingForm || s.Settings.UnderlineMistakes == on {
+	if s.Settings.UnderlineMistakes == on {
 		return
 	}
 	s.Settings.UnderlineMistakes = on
@@ -371,7 +361,7 @@ func (s *State) ToggleUnderlines(on bool) {
 }
 
 func (s *State) ToggleFixRephrase(on bool) {
-	if s.syncingForm || s.Settings.FixRephrase == on {
+	if s.Settings.FixRephrase == on {
 		return
 	}
 	s.Settings.FixRephrase = on
@@ -381,9 +371,6 @@ func (s *State) ToggleFixRephrase(on bool) {
 }
 
 func (s *State) FixInstructionsEdited() {
-	if s.syncingForm {
-		return
-	}
 	next := s.FixInstructionsSig.Peek()
 	if s.Settings.FixInstructions == next {
 		return

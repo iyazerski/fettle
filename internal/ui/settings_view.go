@@ -25,18 +25,6 @@ const (
 	settingsLabelW   = 104
 )
 
-// onSignalChange invokes fn only when read() changes after initial mount.
-func onSignalChange[T comparable](read func() T, fn func(T)) {
-	mounted := false
-	ui.Watch(read, func(v, _ T) {
-		if !mounted {
-			mounted = true
-			return
-		}
-		fn(v)
-	})
-}
-
 func (st *State) settingsView() {
 	ui.Row().Style(
 		s.Width(s.Fill),
@@ -428,13 +416,8 @@ func (st *State) modelSettingsPane() {
 	t := st.T()
 	settingsGroup(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(12), s.Gap(10)).Children(func() {
-			seg := ui.Segmented(st.ProviderIdx, t.OnDevice, t.ChatGPTPlan, "API").FillEqually()
-			seg.Style(s.Width(s.Fill))
-			onSignalChange(st.ProviderIdx.Get, func(idx int) {
-				if idx >= 0 && idx < len(settings.AllProviders) {
-					st.SetProvider(settings.AllProviders[idx])
-				}
-			})
+			ui.Segmented(st.ProviderIdx, t.OnDevice, t.ChatGPTPlan, "API").FillEqually().
+				OnChange(func() { st.SetProvider(settings.AllProviders[st.ProviderIdx.Peek()]) })
 			switch st.Settings.Provider {
 			case settings.ProviderOnDevice:
 				st.onDeviceStatusView()
@@ -479,13 +462,8 @@ func (st *State) generalSettingsPane() {
 	t := st.T()
 	settingsGroup(func() {
 		wideRow(t.Appearance, func() {
-			seg := ui.Segmented(st.AppearanceIdx, t.Appearances[0], t.Appearances[1], t.Appearances[2]).FillEqually()
-			seg.Style(s.Width(s.Fill))
-			onSignalChange(st.AppearanceIdx.Get, func(idx int) {
-				if idx >= 0 && idx < len(settings.AllAppearances) {
-					st.SetAppearance(settings.AllAppearances[idx])
-				}
-			})
+			ui.Segmented(st.AppearanceIdx, t.Appearances[:]...).FillEqually().
+				OnChange(func() { st.SetAppearance(settings.AllAppearances[st.AppearanceIdx.Peek()]) })
 		})
 		dividerView()
 		wideRow(t.AppLanguage, func() {
@@ -493,17 +471,11 @@ func (st *State) generalSettingsPane() {
 		})
 		dividerView()
 		wideRow(t.Shortcut, func() {
-			rec := ui.ShortcutRecorder(st.ShortcutSig).
+			ui.ShortcutRecorder(st.ShortcutSig).
 				Label(t.OpenFettle).
-				OnRecording(func(r bool) {
-					st.shortcutRecording = r
-				})
-			rec.Style(s.Width(s.Fill))
-			onSignalChange(st.ShortcutSig.Get, func(sc ui.KeyShortcut) {
-				if !st.syncingForm {
-					st.ChangeShortcut(sc)
-				}
-			})
+				OnRecording(func(r bool) { st.shortcutRecording = r }).
+				Style(s.Width(s.Fill)).
+				OnChange(func() { st.ChangeShortcut(st.ShortcutSig.Peek()) })
 		})
 		dividerView()
 		switchRow(t.StartAtLogin, "", st.AtLoginSig, st.ToggleAtLogin)
@@ -617,12 +589,8 @@ func (st *State) appLanguageControl() {
 		cur = i18n.Locale(*st.Settings.AppLanguage).NativeName()
 	}
 	sig := ui.NewSignal(cur)
-	ui.Select(sig, options).Label(t.AppLanguage).Style(s.Width(s.Fill))
-	onSignalChange(sig.Get, func(v string) {
-		if v != cur {
-			st.PickAppLanguage(v)
-		}
-	})
+	ui.Select(sig, options).Label(t.AppLanguage).Style(s.Width(s.Fill)).
+		OnChange(func() { st.PickAppLanguage(sig.Peek()) })
 }
 
 func (st *State) modelRow(curModel string) {
@@ -637,12 +605,12 @@ func (st *State) modelRow(curModel string) {
 		}
 		if st.Models.Kind == ModelsReady && len(st.Models.List) > 0 {
 			sig := ui.NewSignal(curModel)
-			ui.Select(sig, st.Models.List).Label(t.Model).Style(s.Width(s.Fill))
-			onSignalChange(sig.Get, func(v string) {
-				if v != "" && v != curModel {
-					st.PickModel(v)
-				}
-			})
+			ui.Select(sig, st.Models.List).Label(t.Model).Style(s.Width(s.Fill)).
+				OnChange(func() {
+					if v := sig.Peek(); v != "" {
+						st.PickModel(v)
+					}
+				})
 			return
 		}
 		sig := ui.NewSignal(curModel)
