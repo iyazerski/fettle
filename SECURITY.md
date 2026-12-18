@@ -15,7 +15,7 @@ Only the latest release gets fixes. Fettle updates itself from **Check for updat
 ## How releases are protected
 
 - Every release is built by [GitHub Actions](.github/workflows/release.yml) from the public source. The workflow attests each download, so anyone can check which commit and workflow run built it.
-- Builds verify the [Quill Speech archive](https://github.com/iyazerski/quill-speech/releases) against the [pinned SHA-256](scripts/quill.sh) and sign the helper before signing Fettle.
+- Builds verify the [Sten archive](https://github.com/iyazerski/sten/releases) against the [pinned SHA-256](scripts/sten.sh) and sign the helper before signing Fettle.
 - Every release is signed with Apple Developer ID (`78AKVJ55P3`) and notarized by Apple. Fettle's updater refuses downloads that don't match it.
 - GitHub lists a SHA-256 digest for every release asset (shown on the release page and in the Releases API).
 

@@ -96,7 +96,7 @@ Not yet. Fettle runs on macOS 13+ on both Apple silicon and Intel Macs (Apple's 
 
 ## Build from source
 
-Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs. Bundling downloads the pinned [Quill Speech v0.1.0](https://github.com/iyazerski/quill-speech/releases/tag/v0.1.0) helper and verifies its SHA-256. No speech model is bundled.
+Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs. Bundling downloads the pinned [Sten v0.2.0](https://github.com/iyazerski/sten/releases/tag/v0.2.0) helper and verifies its SHA-256. No speech model is bundled.
 
 ```sh
 make dev       # build Fettle Dev.app, a debug copy that runs beside Fettle

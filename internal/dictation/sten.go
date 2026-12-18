@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// Client owns one Quill worker. Quill itself manages the shared, versioned model store.
+// Client owns one Sten worker. Sten itself manages the shared, versioned model store.
 type Client struct {
 	Binary string
 	mu     sync.Mutex
@@ -27,7 +27,7 @@ func Bundled() *Client {
 	if err != nil {
 		return &Client{}
 	}
-	return &Client{Binary: filepath.Join(filepath.Dir(exe), "..", "Helpers", "quill-speech")}
+	return &Client{Binary: filepath.Join(filepath.Dir(exe), "..", "Helpers", "sten")}
 }
 
 // Install is opt-in. The helper checks for an existing model under its shared lock first.
@@ -65,7 +65,7 @@ func (c *Client) Install(ctx context.Context, progress func(int)) error {
 		return err
 	}
 	if !installed || ctx.Err() != nil {
-		return errors.New("Quill did not confirm model installation")
+		return errors.New("Sten did not confirm model installation")
 	}
 	return nil
 }
@@ -146,7 +146,7 @@ func (c *Client) Transcribe(ctx context.Context, audio <-chan Recording, vocabul
 		}
 		err := w.read(&hello)
 		if !timer.Stop() || err != nil || hello.Ready != 1 {
-			return "", errors.New("Quill failed to start or uses an unsupported protocol")
+			return "", errors.New("Sten failed to start or uses an unsupported protocol")
 		}
 	}
 
@@ -210,7 +210,7 @@ func (w *worker) request(r Recording, vocabulary []string) (string, error) {
 		SampleRate int      `json:"sampleRate"`
 		Vocabulary []string `json:"vocabulary"`
 	}{len(r.PCM), r.SampleRate, vocabulary}
-	// Keep the most recently added terms if the list exceeds Quill's 64 KiB header.
+	// Keep the most recently added terms if the list exceeds Sten's 64 KiB header.
 	for {
 		data, err := json.Marshal(header)
 		if err != nil {
