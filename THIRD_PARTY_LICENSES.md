@@ -1,6 +1,6 @@
 # Third-party licenses
 
-Fettle bundles [Sten v0.2.0](https://github.com/iyazerski/sten) (MIT) with FluidAudio (Apache-2.0) and Symphonia (MPL-2.0). See `Contents/Resources/sten-notices.txt` in the app for the full notices. [Ribbon 1 Clean](https://huggingface.co/OpenWhispr/ribbon-1) is downloaded separately under [AGPL-3.0](https://huggingface.co/OpenWhispr/ribbon-1/blob/main/LICENSE).
+Fettle bundles [TinyASR](https://github.com/dkaraush/tinyasr) and downloads its models separately. Both are licensed under [Apache-2.0](https://github.com/dkaraush/tinyasr/blob/main/LICENSE). The license text appears below.
 
 Fettle also uses the open-source Go modules below.
 

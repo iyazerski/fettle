@@ -8,7 +8,7 @@ var stringsRU = Strings{
 	StopDictating:       "Остановить диктовку",
 	Dictation:           "Диктовка",
 	EnableDictation:     "Включите диктовку на Mac в разделе «Настройки → Основные».",
-	DictationHint:       "Преобразует речь в текст на этом Mac. Может потребоваться загрузка 556 МБ.",
+	DictationHint:       "Преобразует речь в текст на этом Mac. Может потребоваться загрузка 358 МБ.",
 	DictationRequires:   "Нужен чип Apple и macOS 14 или новее.",
 	DictationProgress:   "Загрузка… {} %",
 	DictationSetupErr:   "Не удалось настроить диктовку. Выключите и снова включите её.",

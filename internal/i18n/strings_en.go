@@ -8,7 +8,7 @@ var stringsEN = Strings{
 	StopDictating:       "Stop dictating",
 	Dictation:           "Dictation",
 	EnableDictation:     "Enable Dictation in Settings → General on your Mac first.",
-	DictationHint:       "Turn speech into text on this Mac. May need a 556 MB download.",
+	DictationHint:       "Turn speech into text on this Mac. May need a 358 MB download.",
 	DictationRequires:   "Requires Apple silicon and macOS 14 or later.",
 	DictationProgress:   "Downloading… {}%",
 	DictationSetupErr:   "Couldn’t set up dictation. Turn it off and back on to try again.",

@@ -8,7 +8,7 @@ var stringsAR = Strings{
 	StopDictating:       "إيقاف الإملاء",
 	Dictation:           "الإملاء",
 	EnableDictation:     "فعّل الإملاء أولًا في الإعدادات ← عام على جهاز Mac.",
-	DictationHint:       "تحويل الكلام إلى نص على هذا الـ Mac. قد يتطلب تنزيل 556 م.ب.",
+	DictationHint:       "تحويل الكلام إلى نص على هذا الـ Mac. قد يتطلب تنزيل 358 م.ب.",
 	DictationRequires:   "يتطلب شريحة Apple ونظام macOS 14 أو أحدث.",
 	DictationProgress:   "جارٍ التنزيل… {}٪",
 	DictationSetupErr:   "تعذّر إعداد الإملاء. أوقفه ثم شغّله من جديد.",

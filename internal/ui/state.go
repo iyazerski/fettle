@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -191,7 +192,7 @@ func NewState(cfg settings.Settings, cfgPath string, onDevice llm.OnDeviceDriver
 		UnderlineSig:       ui.NewSignal(cfg.UnderlineMistakes),
 		DictationSig:       ui.NewSignal(cfg.DictationEnabled),
 		DictationNote:      ui.NewSignal(false),
-		speech:             speechState{client: dictation.Bundled(), supported: native.DictationSupported()},
+		speech:             speechState{client: &dictation.Client{Dir: filepath.Join(filepath.Dir(cfgPath), "tinyasr")}, supported: native.DictationSupported()},
 		DarkSig:            ui.NewSignal(false),
 		Tick:               ui.NewSignal(0),
 		AnswerTick:         ui.NewSignal(0),

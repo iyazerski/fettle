@@ -8,7 +8,7 @@ var stringsKO = Strings{
 	StopDictating:       "받아쓰기 중지",
 	Dictation:           "받아쓰기",
 	EnableDictation:     "먼저 Mac의 설정 → 일반에서 받아쓰기를 켜세요.",
-	DictationHint:       "이 Mac에서 음성을 텍스트로 변환합니다. 556MB를 다운로드해야 할 수 있습니다.",
+	DictationHint:       "이 Mac에서 음성을 텍스트로 변환합니다. 358MB를 다운로드해야 할 수 있습니다.",
 	DictationRequires:   "Apple Silicon 및 macOS 14 이상이 필요합니다.",
 	DictationProgress:   "다운로드 중… {}%",
 	DictationSetupErr:   "받아쓰기를 설정할 수 없습니다. 껐다가 다시 켜세요.",

@@ -8,7 +8,7 @@ var stringsHI = Strings{
 	StopDictating:       "बोलकर लिखना रोकें",
 	Dictation:           "बोलकर लिखें",
 	EnableDictation:     "पहले Mac पर सेटिंग्स → सामान्य में बोलकर लिखना चालू करें।",
-	DictationHint:       "इसी Mac पर आवाज़ को टेक्स्ट में बदलें। 556 MB डाउनलोड करना पड़ सकता है।",
+	DictationHint:       "इसी Mac पर आवाज़ को टेक्स्ट में बदलें। 358 MB डाउनलोड करना पड़ सकता है।",
 	DictationRequires:   "Apple सिलिकॉन और macOS 14 या बाद का संस्करण चाहिए।",
 	DictationProgress:   "डाउनलोड हो रहा है… {}%",
 	DictationSetupErr:   "सेटअप नहीं हो सका। बोलकर लिखने का विकल्प बंद करके फिर चालू करें।",

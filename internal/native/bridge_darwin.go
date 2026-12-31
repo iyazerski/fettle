@@ -8,12 +8,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+	"github.com/iyazerski/fettle/internal/dictation"
 	"github.com/iyazerski/fettle/internal/llm"
 )
 
@@ -162,6 +164,9 @@ func Init() error {
 		reg(&fnDictationStart, "fettle_dictation_start")
 		reg(&fnDictationStop, "fettle_dictation_stop")
 
+		if runtime.GOARCH == "arm64" {
+			dictation.Register(reg)
+		}
 		registerCallbacks()
 	})
 	return initErr
@@ -278,11 +283,11 @@ func registerCallbacks() {
 		return 0
 	})
 
-	cbDictAudio = purego.NewCallback(func(reqID uint64, ptr *float32, count, rate int) uintptr {
+	cbDictAudio = purego.NewCallback(func(reqID uint64, ptr *float32, count int) uintptr {
 		dictMu.Lock()
 		defer dictMu.Unlock()
 		if dictActiveID == reqID && dictLevel != nil {
-			level, full := recording.Append(unsafe.Slice(ptr, count), rate)
+			level, full := recording.Append(unsafe.Slice(ptr, count))
 			dictLevel(level, full)
 		}
 		return 0

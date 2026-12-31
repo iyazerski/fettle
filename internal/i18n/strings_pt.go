@@ -8,7 +8,7 @@ var stringsPT = Strings{
 	StopDictating:       "Parar o ditado",
 	Dictation:           "Ditado",
 	EnableDictation:     "Ative o Ditado em Ajustes → Geral no Mac.",
-	DictationHint:       "Converte a fala em texto neste Mac. Pode ser necessário baixar 556 MB.",
+	DictationHint:       "Converte a fala em texto neste Mac. Pode ser necessário baixar 358 MB.",
 	DictationRequires:   "Requer Apple Silicon e macOS 14 ou posterior.",
 	DictationProgress:   "Baixando… {}%",
 	DictationSetupErr:   "Não foi possível configurar o ditado. Desative e ative de novo.",
