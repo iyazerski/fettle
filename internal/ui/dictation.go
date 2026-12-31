@@ -39,7 +39,7 @@ func (s *State) prepareSpeech() {
 		return
 	}
 	// Installation must be able to exit while the main thread waits for it
-	// on disable or quit. Deliver progress separately from the child process.
+	// on disable or quit. Post progress separately so cancellation never waits on the UI.
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	s.speech.cancel = func() {
@@ -125,7 +125,6 @@ type DictationState struct {
 	Took      time.Duration
 	Levels    []float32
 	cancel    context.CancelFunc
-	audio     chan dictation.Recording
 }
 
 func (s *State) Dictate() {
@@ -181,38 +180,14 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
-	audio := make(chan dictation.Recording, 1)
 	s.Dict = DictationState{
 		Kind:      DictationListening,
 		Ticket:    tk,
 		StartedAt: time.Now(),
 		Levels:    make([]float32, levelsKept),
 		cancel:    cancel,
-		audio:     audio,
 	}
 	s.bump()
-
-	client := s.speech.client
-	vocabulary := slices.Clone(s.Settings.CustomVocabulary)
-	go func() {
-		defer cancel()
-		text, err := client.Transcribe(ctx, audio, vocabulary)
-		text = strings.TrimSpace(text)
-		s.post(func() {
-			if s.Dict.Ticket != tk {
-				return
-			}
-			s.cancelDictation()
-			if err != nil {
-				s.Draft.Notice = s.T().DictationFailed
-			} else if text != "" {
-				joined := dictation.Join(s.SourceSig.Peek(), text)
-				s.Draft.Source = joined
-				s.SourceSig.Set(joined)
-			}
-			s.bump()
-		})
-	}()
 
 	go func() {
 		ticker := time.NewTicker(250 * time.Millisecond)
@@ -250,8 +225,34 @@ func (s *State) dictationAuthorized(tk Ticket, prob native.DictationProblem) {
 func (s *State) stopDictation() {
 	s.Dict.Took = time.Since(s.Dict.StartedAt)
 	s.Dict.Kind = DictationWriting
-	s.Dict.audio <- native.StopDictation()
+	s.Dict.cancel()
+	audio := native.StopDictation()
+	ctx, cancel := context.WithCancel(context.Background())
+	s.Dict.cancel = cancel
 	s.bump()
+
+	tk := s.Dict.Ticket
+	client := s.speech.client
+	vocabulary := slices.Clone(s.Settings.CustomVocabulary)
+	go func() {
+		defer cancel()
+		text, err := client.Transcribe(ctx, audio, vocabulary)
+		text = strings.TrimSpace(text)
+		s.post(func() {
+			if s.Dict.Ticket != tk {
+				return
+			}
+			s.cancelDictation()
+			if err != nil {
+				s.Draft.Notice = s.T().DictationFailed
+			} else if text != "" {
+				joined := dictation.Join(s.SourceSig.Peek(), text)
+				s.Draft.Source = joined
+				s.SourceSig.Set(joined)
+			}
+			s.bump()
+		})
+	}()
 }
 
 func (s *State) cancelDictation() {

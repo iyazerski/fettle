@@ -9,7 +9,7 @@ LDFLAGS_BASE = -X github.com/iyazerski/fettle/internal/appinfo.Version=$(VERSION
 
 native: $(NATIVE_LIB)
 
-$(NATIVE_LIB): $(wildcard swift/*.swift) scripts/build-native.sh
+$(NATIVE_LIB): $(wildcard swift/*.swift) scripts/build-native.sh scripts/tinyasr.sh internal/dictation/revision
 	scripts/build-native.sh $(NATIVE_LIB)
 
 test: $(NATIVE_LIB)

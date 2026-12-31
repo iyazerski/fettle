@@ -8,7 +8,7 @@ var stringsFR = Strings{
 	StopDictating:       "Arrêter la dictée",
 	Dictation:           "Dictée",
 	EnableDictation:     "Activez la dictée dans Réglages → Général sur votre Mac.",
-	DictationHint:       "Convertit la parole en texte sur ce Mac. Un téléchargement de 556 Mo peut être nécessaire.",
+	DictationHint:       "Convertit la parole en texte sur ce Mac. Un téléchargement de 358 Mo peut être nécessaire.",
 	DictationRequires:   "Nécessite une puce Apple et macOS 14 ou ultérieur.",
 	DictationProgress:   "Téléchargement… {} %",
 	DictationSetupErr:   "Échec de la configuration. Désactivez puis réactivez la dictée.",

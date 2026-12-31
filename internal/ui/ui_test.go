@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -218,7 +219,7 @@ func TestDisabledDictationShowsNoteWithoutMovingTheMic(t *testing.T) {
 func TestDictationSetupFailureCanBeDisabled(t *testing.T) {
 	st := newTestState(t)
 	st.speech.supported = true
-	st.speech.client.Binary = filepath.Join(t.TempDir(), "missing")
+	st.speech.client.Dir = filepath.Join(os.DevNull, "tinyasr")
 	posts := make(chan func())
 	st.onMain = func(fn func()) {
 		done := make(chan struct{})

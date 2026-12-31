@@ -66,7 +66,7 @@ Any app where you can select and copy text with <kbd>⌘</kbd><kbd>C</kbd> (**Re
 <details>
 <summary><b>What do I need for dictation?</b></summary>
 
-An Apple silicon Mac with macOS 14 or later. Dictation is off by default. Turning it on downloads about 556 MB once, unless another app such as Piron has already done so. Allow microphone access when you first click the mic. Speak for up to five minutes, then click again to add the text. Dictation works offline in 25 European languages. You don’t need Apple Intelligence or a sign-in.
+An Apple silicon Mac with macOS 14 or later. Dictation is off by default. Turning it on downloads about 358 MB once. If you already had dictation enabled, Fettle downloads the new models on startup. Allow microphone access when you first click the mic. Speak for up to five minutes, then click again to add the text. Fettle automatically detects one of 24 European languages per recording and works offline. Maltese is no longer supported. You don’t need Apple Intelligence or a sign-in.
 
 </details>
 <details>
@@ -96,7 +96,7 @@ Not yet. Fettle runs on macOS 13+ on both Apple silicon and Intel Macs (Apple's 
 
 ## Build from source
 
-Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs. Bundling downloads the pinned [Sten v0.2.0](https://github.com/iyazerski/sten/releases/tag/v0.2.0) helper and verifies its SHA-256. No speech model is bundled.
+Fettle is a native Go app built on [MyGo](https://github.com/egoist/mygo) with a small Swift bridge for macOS APIs. Apple silicon builds require Rust and Cargo to compile the [pinned](internal/dictation/revision) [TinyASR](https://github.com/dkaraush/tinyasr) library into the bridge. No speech model is bundled.
 
 ```sh
 make dev       # build Fettle Dev.app, a debug copy that runs beside Fettle

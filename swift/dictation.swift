@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 
 public typealias FettleAuthCallback = @convention(c) (UInt64, Int32) -> Void
-public typealias FettleAudioCallback = @convention(c) (UInt64, UnsafePointer<Float>, Int, Int) -> Void
+public typealias FettleAudioCallback = @convention(c) (UInt64, UnsafePointer<Float>, Int) -> Void
 
 // Start and stop run on the UI thread. Only the tap runs on the audio thread.
 private var activeEngine: AVAudioEngine?
@@ -38,10 +38,24 @@ public func fettle_dictation_start(_ reqID: UInt64, _ onAudio: FettleAudioCallba
     guard format.channelCount > 0, (8000...192000).contains(format.sampleRate),
           format.commonFormat == .pcmFormatFloat32, !format.isInterleaved else { return 2 }
 
-    let rate = Int(format.sampleRate)
+    // Convert the first mic channel to TinyASR's mono 16 kHz input before buffering.
+    guard let output = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
+          let converter = AVAudioConverter(from: format, to: output) else { return 2 }
+    converter.channelMap = [0]
+    converter.primeMethod = .none
     input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
-        onAudio(reqID, channel, Int(buffer.frameLength), rate)
+        guard buffer.frameLength > 0, let samples = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: buffer.frameLength * 2 + 64)
+        else { return }
+        var supplied = false
+        let status = converter.convert(to: samples, error: nil) { _, state in
+            state.pointee = supplied ? .noDataNow : .haveData
+            if supplied { return nil }
+            supplied = true
+            return buffer
+        }
+        if status != .error, samples.frameLength > 0 {
+            onAudio(reqID, samples.floatChannelData![0], Int(samples.frameLength))
+        }
     }
     engine.prepare()
     do {

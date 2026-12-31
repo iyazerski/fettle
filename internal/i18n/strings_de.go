@@ -8,7 +8,7 @@ var stringsDE = Strings{
 	StopDictating:       "Diktat beenden",
 	Dictation:           "Diktat",
 	EnableDictation:     "Aktiviere „Diktat“ unter „Einstellungen → Allgemein“ auf deinem Mac.",
-	DictationHint:       "Sprache auf diesem Mac in Text umwandeln. Eventuell ist ein Download (556 MB) nötig.",
+	DictationHint:       "Sprache auf diesem Mac in Text umwandeln. Eventuell ist ein Download (358 MB) nötig.",
 	DictationRequires:   "Erfordert Apple-Chip und macOS 14 oder neuer.",
 	DictationProgress:   "Wird geladen… {} %",
 	DictationSetupErr:   "Einrichtung fehlgeschlagen. Schalte Diktat aus und wieder ein.",

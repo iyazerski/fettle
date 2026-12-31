@@ -8,7 +8,7 @@ var stringsPL = Strings{
 	StopDictating:       "Zatrzymaj dyktowanie",
 	Dictation:           "Dyktowanie",
 	EnableDictation:     "Włącz dyktowanie na Macu w Ustawieniach → Ogólne.",
-	DictationHint:       "Zamienia mowę na tekst na tym Macu. Może wymagać pobrania 556 MB.",
+	DictationHint:       "Zamienia mowę na tekst na tym Macu. Może wymagać pobrania 358 MB.",
 	DictationRequires:   "Wymaga układu Apple i macOS 14 lub nowszego.",
 	DictationProgress:   "Pobieranie… {}%",
 	DictationSetupErr:   "Nie udało się skonfigurować dyktowania. Wyłącz je i włącz ponownie.",

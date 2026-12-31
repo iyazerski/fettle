@@ -9,6 +9,11 @@ mkdir -p "$(dirname "$out")"
 
 compile_one() {
   local target=$1 dest=$2
+  local asr=()
+  if [[ "$target" == arm64-* ]]; then
+    scripts/tinyasr.sh
+    asr=(-Xlinker -force_load -Xlinker build/tinyasr/aarch64-apple-darwin/release/libtinyasr.a)
+  fi
   swiftc -emit-library -O -parse-as-library \
     -target "$target" \
     -Xlinker -install_name -Xlinker @rpath/libfettle_native.dylib \
@@ -21,7 +26,7 @@ compile_one() {
     -framework Foundation \
     -framework Security \
     -o "$dest" \
-    swift/*.swift
+    swift/*.swift ${asr[@]+"${asr[@]}"}
 }
 
 if [ "${UNIVERSAL:-}" = 1 ]; then

@@ -8,7 +8,7 @@ var stringsZH = Strings{
 	StopDictating:       "停止听写",
 	Dictation:           "听写",
 	EnableDictation:     "请先在 Mac 上的“设置 → 通用”中开启听写。",
-	DictationHint:       "在此 Mac 上将语音转为文字。可能需要下载 556 MB。",
+	DictationHint:       "在此 Mac 上将语音转为文字。可能需要下载 358 MB。",
 	DictationRequires:   "需要 Apple 芯片和 macOS 14 或更高版本。",
 	DictationProgress:   "正在下载… {}%",
 	DictationSetupErr:   "无法设置听写。请关闭听写后重新开启。",

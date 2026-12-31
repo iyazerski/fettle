@@ -8,7 +8,7 @@ var stringsJA = Strings{
 	StopDictating:       "音声入力を停止",
 	Dictation:           "音声入力",
 	EnableDictation:     "まずMacの「設定 → 一般」で音声入力をオンにしてください。",
-	DictationHint:       "このMacで音声を文字に変換します。556 MBのダウンロードが必要な場合があります。",
+	DictationHint:       "このMacで音声を文字に変換します。358 MBのダウンロードが必要な場合があります。",
 	DictationRequires:   "AppleシリコンとmacOS 14以降が必要です。",
 	DictationProgress:   "ダウンロード中… {}%",
 	DictationSetupErr:   "音声入力を設定できません。オフにしてから再度オンにしてください。",
